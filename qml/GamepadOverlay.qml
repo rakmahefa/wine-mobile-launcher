@@ -82,6 +82,12 @@ Window {
         width: win.turned ? win.height : win.width
         height: win.turned ? win.width : win.height
         rotation: overlayRotation
+        // Transparence réglée dans l'éditeur (clé « opacity » du JSON). Pendant
+        // l'édition on garde 50 % minimum pour rester manipulable ; la valeur
+        // choisie s'applique telle quelle en jeu.
+        readonly property real padOpacity: layout.opacity !== undefined
+                                           ? Math.max(0.15, Math.min(1, layout.opacity)) : 1
+        opacity: win.editMode ? Math.max(0.5, padOpacity) : padOpacity
         onWidthChanged: Qt.callLater(win.updateMask)
         onHeightChanged: Qt.callLater(win.updateMask)
         Component.onCompleted: Qt.callLater(win.updateMask)
@@ -129,6 +135,12 @@ Window {
             l[key] = cur
             layout = l
             commit()
+        }
+        // Transparence de toute la manette (0,15 = très discrète, 1 = opaque).
+        function setOpacity(v) {
+            const l = Object.assign({}, layout)
+            l.opacity = Math.max(0.15, Math.min(1, v))
+            layout = l
         }
         function commit() {
             pad.saveLayout(layout)
@@ -473,7 +485,7 @@ Window {
                 color: "white"
                 font.bold: true
                 font.pixelSize: win.unit * 0.28
-                text: "Glisse un contrôle pour le placer ; touche-le puis − / + pour sa taille"
+                text: "Glisse un contrôle pour le placer ; touche-le puis − / + pour sa taille ; la transparence s'applique en jeu"
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -482,6 +494,57 @@ Window {
                 EditButton { label: "+"; onClicked: if (content.selected !== "") content.setScaleOf(content.selected, content.scaleOf(content.selected) * 1.1) }
                 EditButton { label: "Réinitialiser"; onClicked: { content.selected = ""; content.layout = ({}); content.commit() } }
                 EditButton { label: "Terminer"; onClicked: { content.selected = ""; if (overlayStandalone) Qt.quit(); else { win.editMode = false; Qt.callLater(win.updateMask) } } }
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: win.unit * 0.15
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: "white"
+                    font.bold: true
+                    font.pixelSize: win.unit * 0.28
+                    text: "Transparence"
+                }
+                // Curseur d'opacité : 15 % (très discrète) à 100 % (opaque).
+                Item {
+                    id: opacityTrack
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: win.unit * 3
+                    height: win.unit * 0.36
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: "#66202428"
+                        border.color: "#aaffffff"
+                        border.width: 2
+                    }
+                    Rectangle {
+                        width: parent.width * content.padOpacity
+                        height: parent.height
+                        radius: height / 2
+                        color: "#cc3daee9"
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        color: "white"
+                        font.bold: true
+                        font.pixelSize: opacityTrack.height * 0.7
+                        text: Math.round(content.padOpacity * 100) + " %"
+                    }
+                    MultiPointTouchArea {
+                        anchors.fill: parent
+                        anchors.margins: -win.unit * 0.12
+                        maximumTouchPoints: 1
+                        function apply(p) {
+                            const x = Math.max(0, Math.min(opacityTrack.width, p.x))
+                            content.setOpacity(0.15 + 0.85 * x / opacityTrack.width)
+                        }
+                        onPressed: (points) => apply(points[0])
+                        onUpdated: (points) => apply(points[0])
+                        onReleased: content.commit()
+                        onCanceled: content.commit()
+                    }
+                }
             }
         }
     }

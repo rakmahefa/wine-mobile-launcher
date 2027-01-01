@@ -158,7 +158,7 @@ Option par jeu (« Manette à l'écran » dans les réglages du jeu) : une manet
 
 Le bouton ⌂ ramène à l'accueil de Plasma (le jeu continue) ; A et B suivent la disposition Nintendo (A à droite, B en bas).
 
-**Disposition personnalisable** : le bouton « Modifier la disposition des boutons… » (onglet Affichage et graphisme) ouvre l'éditeur par-dessus le lanceur ; la case « Éditer la disposition au prochain lancement » l'ouvre dans le jeu. On glisse chaque contrôle (croix, sticks, A, B, X, Y, ZL, L, ZR, R, −, ⌂, +), on le sélectionne puis **− / +** change sa taille (0,5× à 2×), **Réinitialiser** revient à la disposition par défaut. Elle est commune à tous les jeux et enregistrée dans `~/.config/wine-mobile-launcher/gamepad-layout.json`.
+**Disposition personnalisable** : le bouton « Modifier la disposition des boutons… » (onglet Affichage et graphisme) ouvre l'éditeur par-dessus le lanceur ; la case « Éditer la disposition au prochain lancement » l'ouvre dans le jeu. On glisse chaque contrôle (croix, sticks, A, B, X, Y, ZL, L, ZR, R, −, ⌂, +), on le sélectionne puis **− / +** change sa taille (0,5× à 2×), **Réinitialiser** revient à la disposition par défaut. Le curseur **Transparence** règle l'opacité de toute la manette (15 % à 100 %) ; la valeur choisie s'applique en jeu, l'éditeur garde 50 % minimum pour rester manipulable. Elle est commune à tous les jeux et enregistrée dans `~/.config/wine-mobile-launcher/gamepad-layout.json`.
 
 ### Vibrations et mouvement du téléphone
 
