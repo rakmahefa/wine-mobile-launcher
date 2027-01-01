@@ -96,6 +96,11 @@ if(BUILD_TESTING)
     target_link_libraries(test_resolutionpresets PRIVATE Qt6::Core)
     add_test(NAME resolutionpresets COMMAND test_resolutionpresets)
 
+    add_executable(test_gamepadlayout tests/test_gamepadlayout.cpp)
+    target_include_directories(test_gamepadlayout PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_gamepadlayout PRIVATE Qt6::Core)
+    add_test(NAME gamepadlayout COMMAND test_gamepadlayout)
+
     add_test(NAME qml_smoke COMMAND wine-mobile-launcher --smoke-test)
     set_tests_properties(qml_smoke PROPERTIES TIMEOUT 60 ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=Basic;HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home")
