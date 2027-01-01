@@ -60,10 +60,17 @@ makepkg -f
 sudo pacman -U wine-mobile-launcher-*.pkg.tar.zst
 ```
 
-**En CI (GitHub Actions)** : le workflow [build.yml](.github/workflows/build.yml) tourne à chaque push et fournit deux jobs :
+**En CI (GitHub Actions)** : [build.yml](.github/workflows/build.yml) tourne sur les push vers `main`, les pull requests et à la demande. Il produit un paquet `x86_64` et un paquet `aarch64` (artefacts `pkg-x86_64` / `pkg-aarch64` de la page du run), après les avoir testés, installés puis désinstallés. Un tag `vX.Y.Z` publie une GitHub Release.
 
-- **Build natif Arch x86_64** (conteneur `archlinux:base-devel`) : vérification rapide de la compilation ;
-- **Paquet ALARM aarch64** : rootfs ALARM importé comme image Docker et exécuté sous QEMU (`docker/setup-qemu-action` pour l'émulation, indépendant des paquets qemu-* de l'image runner), avec `makepkg` et le PKGBUILD — le commit compilé est fixé par la variable `WML_COMMIT` (`source=(...#commit=...)`), donc l'artefact correspond toujours au push qui l'a déclenché. Les `.pkg.tar.zst` et le `.SRCINFO` sont déposés en artefacts téléchargeables dans la page du run.
+## Désinstallation
+
+```bash
+wine-mobile-launcher-cleanup            # avant : réglages KWin et fichiers temporaires
+wine-mobile-launcher-cleanup --purge    # optionnel : bibliothèque et préfixes par défaut
+sudo pacman -Rns wine-mobile-launcher
+```
+
+`pacman -R` arrête le lanceur, démonte les partages `/mnt/rp_localN` inutilisés et ne supprime jamais vos données.
 
 ## GE-Proton (aarch64)
 
@@ -96,7 +103,9 @@ qml/                       UI Kirigami (bibliothèque, fiche jeu, édition, para
 winewayland/               patch du pilote Wayland de Wine (rotation, tactile, plafond de résolution)
 win32u/                    patchs win32u (proportions, FSR forcé)
 .github/workflows/         build du paquet, de winewayland.so et de win32u.so
-packaging/arch/            PKGBUILD, règle udev uinput
+packaging/                 PKGBUILD, scriptlets pacman, nettoyage, règles udev
+ci/                        build et test du paquet
+tests/                     tests (ctest)
 assets/                    icône SVG, .desktop, metainfo (AppStream)
 ```
 

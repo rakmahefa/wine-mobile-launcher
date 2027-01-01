@@ -1,4 +1,5 @@
 #include "gamemanager.h"
+#include "argsplit.h"
 
 #include <QCoreApplication>
 
@@ -438,54 +439,6 @@ void cleanupSwayFiles(const QString &tag)
     QFile::remove(dir + QStringLiteral("/wml-sway-run-") + safe + QStringLiteral(".sh"));
     QFile::remove(dir + QStringLiteral("/wml-sway-") + safe + QStringLiteral(".conf"));
     QFile::remove(dir + QStringLiteral("/wml-game-ready-") + safe);
-}
-
-// Découpe une ligne d'arguments en respectant les guillemets simples/doubles
-// et les échappements par antislash (les espaces dans « ... » restent inclus).
-QStringList splitArguments(const QString &line)
-{
-    QStringList out;
-    QString current;
-    bool inSingle = false;
-    bool inDouble = false;
-    bool escaped = false;
-    bool hasToken = false;
-    for (const QChar ch : line) {
-        if (escaped) {
-            current += ch;
-            escaped = false;
-            hasToken = true;
-            continue;
-        }
-        if (ch == QLatin1Char('\\') && !inSingle) {
-            escaped = true;
-            hasToken = true;
-            continue;
-        }
-        if (ch == QLatin1Char('\'') && !inDouble) {
-            inSingle = !inSingle;
-            hasToken = true;
-            continue;
-        }
-        if (ch == QLatin1Char('"') && !inSingle) {
-            inDouble = !inDouble;
-            hasToken = true;
-            continue;
-        }
-        if (ch.isSpace() && !inSingle && !inDouble) {
-            if (hasToken) {
-                out << current;
-                current.clear();
-                hasToken = false;
-            }
-            continue;
-        }
-        current += ch;
-        hasToken = true;
-    }
-    if (hasToken)
-        out << current;
-    return out;
 }
 
 // Vrai si le nom d'un montage gvfs/kio contient « key=value » (valeur exacte).
@@ -1834,6 +1787,14 @@ void GameManager::applyFullscreenScript()
 // système n'est jamais modifiée.
 void GameManager::ensureFullscreenWindowRules(bool enable)
 {
+    // Le plein écran passe désormais par un script KWin : on ne touche à
+    // kwinrulesrc que pour neutraliser les règles d'une ancienne version.
+    if (!enable) {
+        QFile rc(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                 + QStringLiteral("/kwinrulesrc"));
+        if (!rc.open(QIODevice::ReadOnly) || !rc.readAll().contains("wml-fullscreen"))
+            return;
+    }
     QString writer = QStandardPaths::findExecutable(QStringLiteral("kwriteconfig6"));
     QString reader = QStandardPaths::findExecutable(QStringLiteral("kreadconfig6"));
     if (writer.isEmpty() || reader.isEmpty()) {
@@ -2121,14 +2082,15 @@ void GameManager::queueIconExtraction(const QString &gameId, bool force)
     proc->start();
 }
 
-void GameManager::createPrefix(const QString &prefixPath)
+void GameManager::createPrefix(const QString &prefixPath, const QString &wineBinary,
+                               const QString &protonDir)
 {
     const QString path = resolveNetworkPath(QDir::fromNativeSeparators(prefixPath.trimmed()));
     if (path.isEmpty()) {
         Q_EMIT prefixCreationFinished(path, false, QStringLiteral("Chemin du préfixe vide."));
         return;
     }
-    const Runner runner = resolveRunner({});
+    const Runner runner = resolveRunner(wineBinary, protonDir);
     if (runner.kind == Runner::Kind::None) {
         Q_EMIT prefixCreationFinished(path, false,
                                       runner.error.isEmpty()
@@ -2751,7 +2713,10 @@ void GameManager::mountNetworkShare(const QString &server, const QString &share,
         else
             Q_EMIT networkShareMounted(s, sh, ok, mp, msg);
     };
-    if (host.isEmpty() || remote.isEmpty()
+    // Le nom d'hôte vient du réseau (Avahi) ou de la saisie : jamais une option
+    // de mount, ni un chemin.
+    static const QRegularExpression badHost(QStringLiteral("^-|[\\s/\\\\,]"));
+    if (host.isEmpty() || remote.isEmpty() || badHost.match(host).hasMatch()
         || (kind != QLatin1String("smb") && kind != QLatin1String("nfs"))) {
         notify(host, remote, false, QString(),
                QStringLiteral("Serveur ou dossier partagé invalide."));
@@ -2806,7 +2771,7 @@ void GameManager::mountNetworkShare(const QString &server, const QString &share,
     std::shared_ptr<QTemporaryFile> credFile;
     QString script;
     if (kind == QLatin1String("smb")) {
-        QString opts = QStringLiteral("iocharset=utf8,uid=%1,gid=%2")
+        QString opts = QStringLiteral("nosuid,nodev,iocharset=utf8,uid=%1,gid=%2")
                            .arg(getuid()).arg(getgid());
         const QString u = user.trimmed();
         if (u.isEmpty()) {
@@ -2856,7 +2821,7 @@ void GameManager::mountNetworkShare(const QString &server, const QString &share,
                      .arg(mk, try30, try21, shellQuote(mountPoint));
     } else {
         const QString mk = QStringLiteral("mkdir -p %1").arg(shellQuote(mountPoint));
-        const QString mnt = QStringLiteral("mount -t nfs %1 %2")
+        const QString mnt = QStringLiteral("mount -t nfs -o nosuid,nodev %1 %2")
                                 .arg(shellQuote(spec), shellQuote(mountPoint));
         script = QStringLiteral("%1 && %2 || { rmdir %3 2>/dev/null; exit 1; }")
                      .arg(mk, mnt, shellQuote(mountPoint));

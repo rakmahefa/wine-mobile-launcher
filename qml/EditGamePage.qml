@@ -853,7 +853,9 @@ Kirigami.ScrollablePage {
                 onClicked: {
                     root.prefixCreating = true
                     prefixMsg.visible = false
-                    GameManager.createPrefix(prefixField.text.trim())
+                    GameManager.createPrefix(prefixField.text.trim(),
+                                             wineField.text.trim(),
+                                             protonField.text.trim())
                 }
             }
             QQC2.BusyIndicator {

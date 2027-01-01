@@ -1,0 +1,50 @@
+# Scriptlets pacman. Les caches (icônes, .desktop) et le rechargement des règles
+# udev sont déjà assurés par les hooks d'Arch.
+
+post_install() {
+    modprobe uinput 2>/dev/null || true
+    udevadm control --reload 2>/dev/null || true
+    udevadm trigger --subsystem-match=misc --sysname-match=uinput 2>/dev/null || true
+    udevadm trigger --subsystem-match=input --subsystem-match=leds 2>/dev/null || true
+    echo "==> Désinstallation : lancez d'abord « wine-mobile-launcher-cleanup » (voir --help)."
+}
+
+post_upgrade() {
+    post_install
+}
+
+pre_remove() {
+    # Arrête le lanceur et l'overlay (motif ancré : ne vise pas pacman lui-même).
+    pkill -TERM -f '^(/usr/bin/)?wine-mobile-launcher( |$)' 2>/dev/null || true
+
+    # Démonte les partages créés par le lanceur. Un partage occupé reste monté.
+    while read -r _ mountpoint _; do
+        case $mountpoint in
+            /mnt/rp_local[0-9]*)
+                if timeout 10 umount "$mountpoint" 2>/dev/null; then
+                    rmdir "$mountpoint" 2>/dev/null || true
+                else
+                    echo "==> $mountpoint occupé ou injoignable : à démonter à la main."
+                fi
+                ;;
+        esac
+    done < /proc/mounts
+}
+
+post_remove() {
+    # Retire les droits donnés par les règles udev qui viennent d'être supprimées.
+    udevadm control --reload 2>/dev/null || true
+    udevadm trigger --subsystem-match=misc --sysname-match=uinput 2>/dev/null || true
+    for led in /sys/class/leds/*vibrator*; do
+        [ -e "$led" ] || continue
+        for attr in activate duration brightness; do
+            [ -e "$led/$attr" ] || continue
+            chgrp root "$led/$attr" 2>/dev/null || true
+            chmod g-w "$led/$attr" 2>/dev/null || true
+        done
+    done
+    echo "==> Vos données sont conservées :"
+    echo "      ~/.local/share/org.rakhenmanoa/wine-mobile-launcher  (bibliothèque, préfixes)"
+    echo "      ~/.config/org.rakhenmanoa/wine-mobile-launcher.conf"
+    echo "      ~/.config/wine-mobile-launcher"
+}

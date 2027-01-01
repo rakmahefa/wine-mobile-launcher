@@ -94,7 +94,8 @@ public:
     Q_INVOKABLE void editGamepadLayout();
     Q_INVOKABLE void stopGame(int row);
 
-    Q_INVOKABLE void createPrefix(const QString &prefixPath);
+    Q_INVOKABLE void createPrefix(const QString &prefixPath, const QString &wineBinary = {},
+                                  const QString &protonDir = {});
     Q_INVOKABLE QString detectWine(const QString &overrideBinary,
                                   const QString &overrideProton = {}) const;
 

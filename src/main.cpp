@@ -4,6 +4,10 @@
 #include <QQuickStyle>
 #include <QTextStream>
 #include <QUrl>
+#include <QSocketNotifier>
+
+#include <csignal>
+#include <unistd.h>
 
 #include "phonefeatures.h"
 #include "virtualgamepad.h"
@@ -11,6 +15,28 @@
 #ifdef HAVE_LAYERSHELLQT
 #include <LayerShellQt/Shell>
 #endif
+
+namespace {
+int signalPipe[2] = {-1, -1};
+
+void onTerminate(int)
+{
+    const char byte = 1;
+    [[maybe_unused]] const auto n = ::write(signalPipe[1], &byte, 1);
+}
+
+// SIGTERM (fin du jeu, désinstallation) : sortir proprement de la boucle Qt pour
+// que les destructeurs coupent le vibreur et retirent la manette virtuelle.
+void quitOnTerminate(QCoreApplication *app)
+{
+    if (::pipe(signalPipe) != 0)
+        return;
+    auto *notifier = new QSocketNotifier(signalPipe[0], QSocketNotifier::Read, app);
+    QObject::connect(notifier, &QSocketNotifier::activated, app, &QCoreApplication::quit);
+    std::signal(SIGTERM, onTerminate);
+    std::signal(SIGINT, onTerminate);
+}
+} // namespace
 
 // Mode « --gamepad-overlay <rotation> » : processus séparé qui crée la manette
 // virtuelle (uinput) et affiche la manette à l'écran dans une couche layer-shell
@@ -24,6 +50,7 @@ static int runGamepadOverlay(int argc, char *argv[], int rotation, bool editMode
 #endif
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("wine-mobile-launcher-gamepad"));
+    quitOnTerminate(&app);
 
     VirtualGamepad pad;
     QString error;
@@ -78,7 +105,7 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("org.rakhenmanoa"));
     QGuiApplication::setApplicationName(QStringLiteral("wine-mobile-launcher"));
-    QGuiApplication::setApplicationVersion(QStringLiteral("0.2.21"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(WML_VERSION));
 
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
@@ -89,6 +116,10 @@ int main(int argc, char *argv[])
         []() { QCoreApplication::exit(-1); }, Qt::QueuedConnection);
     engine.load(QUrl(QStringLiteral(
         "qrc:/qt/qml/org/rakhenmanoa/wineLauncher/qml/main.qml")));
+
+    // Test de l'empaquetage : bibliothèques et modules QML présents, puis sortie.
+    if (app.arguments().contains(QStringLiteral("--smoke-test")))
+        return engine.rootObjects().isEmpty() ? 1 : 0;
 
     return app.exec();
 }

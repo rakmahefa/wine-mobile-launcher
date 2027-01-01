@@ -1,0 +1,73 @@
+#!/bin/sh
+# Nettoie les données de Wine Mobile Launcher pour l'utilisateur courant.
+# À lancer AVANT « pacman -R » (le script disparaît avec le paquet).
+#
+#   wine-mobile-launcher-cleanup                  réglages KWin et fichiers temporaires
+#   wine-mobile-launcher-cleanup --purge          + bibliothèque, réglages, préfixes par défaut
+#   wine-mobile-launcher-cleanup --purge --yes    sans confirmation
+#
+# Les préfixes placés dans un dossier choisi par vous ne sont jamais touchés.
+set -eu
+
+purge=0
+yes=0
+for arg in "$@"; do
+    case $arg in
+        --purge) purge=1 ;;
+        --yes) yes=1 ;;
+        -h|--help) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 0 ;;
+        *) echo "Option inconnue : $arg" >&2; exit 2 ;;
+    esac
+done
+
+if [ "$(id -u)" -eq 0 ]; then
+    echo "À lancer avec votre utilisateur, pas en root ni avec sudo." >&2
+    exit 1
+fi
+
+: "${HOME:?HOME non défini}"
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+appdata=$data/org.rakhenmanoa/wine-mobile-launcher
+
+# Anciennes règles de fenêtre KWin.
+writer=$(command -v kwriteconfig6 || command -v kwriteconfig5 || true)
+reader=$(command -v kreadconfig6 || command -v kreadconfig5 || true)
+if [ -f "$config/kwinrulesrc" ] && grep -q wml-fullscreen "$config/kwinrulesrc"; then
+    if [ -n "$writer" ] && [ -n "$reader" ]; then
+        kept=$("$reader" --file kwinrulesrc --group General --key rules |
+            tr ',' '\n' | grep -v -e '^wml-fullscreen' -e '^$' | paste -sd, -)
+        for id in wml-fullscreen-sway wml-fullscreen-sway-title wml-fullscreen-desktop; do
+            for key in Description wmclass wmclassmatch wmclasscomplete title titlematch \
+                       fullscreen fullscreenrule; do
+                "$writer" --file kwinrulesrc --group "$id" --key "$key" --delete
+            done
+        done
+        "$writer" --file kwinrulesrc --group General --key rules "$kept"
+        "$writer" --file kwinrulesrc --group General --key Order "$kept"
+        count=$(printf '%s' "$kept" | tr ',' '\n' | grep -c . || true)
+        "$writer" --file kwinrulesrc --group General --key count "$count"
+        echo "Règles KWin retirées (effectif à la prochaine session)."
+    else
+        echo "kwriteconfig absent : règles « wml-fullscreen » laissées dans kwinrulesrc." >&2
+    fi
+fi
+
+rm -f "$appdata"/wml-sway-* "$appdata"/wml-game-ready-* "$appdata"/wml-fullscreen.js
+
+if [ "$purge" -eq 1 ]; then
+    if [ "$yes" -ne 1 ]; then
+        echo "Seront SUPPRIMÉS (les sauvegardes de jeux des préfixes incluses) :"
+        echo "  $appdata"
+        echo "  $config/org.rakhenmanoa/wine-mobile-launcher.conf"
+        echo "  $config/wine-mobile-launcher"
+        printf 'Taper « oui » pour confirmer : '
+        read -r answer || answer=
+        [ "$answer" = oui ] || { echo "Abandon."; exit 1; }
+    fi
+    rm -rf -- "$appdata" "$config/wine-mobile-launcher" \
+        "$cache/org.rakhenmanoa/wine-mobile-launcher" "$cache/wine-mobile-launcher-gamepad"
+    rm -f -- "$config/org.rakhenmanoa/wine-mobile-launcher.conf"
+    echo "Données utilisateur supprimées."
+fi

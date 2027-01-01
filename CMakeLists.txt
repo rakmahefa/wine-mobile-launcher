@@ -23,7 +23,9 @@ qt_standard_project_setup(REQUIRES 6.8)
 find_package(LayerShellQt QUIET)
 
 qt_add_executable(wine-mobile-launcher src/main.cpp src/virtualgamepad.h src/virtualgamepad.cpp
-    src/phonehardware.h src/phonehardware.cpp src/phonefeatures.h src/phonefeatures.cpp)
+    src/phonehardware.h src/phonehardware.cpp src/phonefeatures.h src/phonefeatures.cpp
+    src/argsplit.h)
+target_compile_definitions(wine-mobile-launcher PRIVATE WML_VERSION="${PROJECT_VERSION}")
 
 qt_add_qml_module(wine-mobile-launcher
     URI org.rakhenmanoa.wineLauncher
@@ -70,6 +72,18 @@ if(LayerShellQt_FOUND)
     target_compile_definitions(wine-mobile-launcher PRIVATE HAVE_LAYERSHELLQT)
 endif()
 
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(test_argsplit tests/test_argsplit.cpp)
+    target_include_directories(test_argsplit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_argsplit PRIVATE Qt6::Core)
+    add_test(NAME argsplit COMMAND test_argsplit)
+
+    add_test(NAME qml_smoke COMMAND wine-mobile-launcher --smoke-test)
+    set_tests_properties(qml_smoke PROPERTIES TIMEOUT 60 ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=Basic;HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home")
+endif()
+
 include(GNUInstallDirs)
 
 install(TARGETS wine-mobile-launcher
@@ -89,6 +103,10 @@ install(FILES assets/org.rakhenmanoa.wine-mobile-launcher.metainfo.xml
 install(FILES assets/icon.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
     RENAME org.rakhenmanoa.wine-mobile-launcher.svg
+)
+
+install(PROGRAMS packaging/wine-mobile-launcher-cleanup
+    DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
 # Accès à /dev/uinput pour la manette à l'écran (manette virtuelle)
