@@ -19,6 +19,12 @@ ctest --test-dir build --output-on-failure
   avertissements « Unqualified access » sur `pad`, `overlayRotation`, etc. sont
   normaux (context properties injectées par `src/main.cpp`).
 - Le test `qml_smoke` lance le binaire avec `--smoke-test` (plateforme offscreen).
+- CI : le workflow `Build` part sur les pushes `main` **et `oneplus8`** (plus
+  `workflow_dispatch`) : lint, compilation x86_64 + aarch64, `ctest`, paquet
+  pacman puis installation/désinstallation. Pas besoin de pull request.
+- Piège rencontré en CI : comparer des libellés accentués avec `QLatin1String`
+  (ou `QLatin1Char('×')`) casse — l'UTF-8 du source est relu en Latin-1.
+  Utiliser `QStringLiteral` / `QString`.
 
 ## Conventions
 
