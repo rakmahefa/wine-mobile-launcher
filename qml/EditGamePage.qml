@@ -909,8 +909,15 @@ Kirigami.ScrollablePage {
                 enabled: fullscreenCheck.checked && gamepadCheck.checked
                 text: "Modifier la disposition des boutons…"
                 icon.name: "configure-symbolic"
-                onClicked: GameManager.editGamepadLayout(
-                               gamepadProfileCheck.checked ? root.gameIndex : -1)
+                onClicked: {
+                    // Le profil choisi doit être enregistré avant d'ouvrir l'éditeur.
+                    if (saveTimer.running) {
+                        saveTimer.stop()
+                        root.save(false)
+                    }
+                    GameManager.editGamepadLayout(
+                        gamepadProfileCheck.checked ? root.gameIndex : -1)
+                }
             }
 
             QQC2.CheckBox {
