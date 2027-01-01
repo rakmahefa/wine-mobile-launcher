@@ -128,6 +128,7 @@ Kirigami.ScrollablePage {
             fullscreenCheck.checked = g.fullscreen
             gamepadCheck.checked = g.gamepad
             gamepadOnlyCheck.checked = g.gamepadOnly
+            gamepadProfileCheck.checked = g.gamepadProfile
             zinkCheck.checked = g.zink
             waylandCheck.checked = g.wayland
             touchMouseCheck.checked = g.touchMouse
@@ -254,7 +255,7 @@ Kirigami.ScrollablePage {
                                    networkFilesCheck.checked ? (root.selectedServer || root.networkServer) : "",
                                    networkFilesCheck.checked ? root.networkShare : "",
                                    networkFilesCheck.checked ? root.networkType : "",
-                                   gamepadOnlyCheck.checked)
+                                   gamepadOnlyCheck.checked, gamepadProfileCheck.checked)
         } else {
             GameManager.addGame(nameField.text, exeField.text, argsField.text,
                                 prefixField.text, wineField.text, protonField.text,
@@ -270,7 +271,7 @@ Kirigami.ScrollablePage {
                                    networkFilesCheck.checked ? (root.selectedServer || root.networkServer) : "",
                                    networkFilesCheck.checked ? root.networkShare : "",
                                    networkFilesCheck.checked ? root.networkType : "",
-                                   gamepadOnlyCheck.checked)
+                                   gamepadOnlyCheck.checked, gamepadProfileCheck.checked)
         }
         if (closePage)
             applicationWindow().pageStack.layers.clear()
@@ -889,12 +890,27 @@ Kirigami.ScrollablePage {
                 }
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                QQC2.CheckBox {
+                    id: gamepadProfileCheck
+                    enabled: fullscreenCheck.checked && gamepadCheck.checked
+                    Layout.fillWidth: true
+                    text: "Disposition de manette propre à ce jeu"
+                    onToggled: root.scheduleSave()
+                }
+                InfoButton {
+                    description: "Décoche : le jeu utilise la disposition commune à tous les jeux (gamepad-layout.json). Coche : ce jeu a son propre fichier (gamepad-layouts/<jeu>.json), qui démarre comme une copie de la disposition commune puis évolue séparément. Les réglages de transparence et de sensibilité du pavé sont enregistrés dans le même profil."
+                }
+            }
+
             QQC2.Button {
                 Layout.fillWidth: true
                 enabled: fullscreenCheck.checked && gamepadCheck.checked
                 text: "Modifier la disposition des boutons…"
                 icon.name: "configure-symbolic"
-                onClicked: GameManager.editGamepadLayout()
+                onClicked: GameManager.editGamepadLayout(
+                               gamepadProfileCheck.checked ? root.gameIndex : -1)
             }
 
             QQC2.CheckBox {

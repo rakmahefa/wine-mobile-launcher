@@ -1,5 +1,7 @@
 #include "virtualgamepad.h"
 
+#include "gamepadlayout.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -278,19 +280,35 @@ void VirtualGamepad::setInputMask(QWindow *window, const QVariantList &rects)
 
 // Chemin explicite : le lanceur et le processus overlay n'ont pas le même nom
 // d'application, donc pas le même dossier AppConfigLocation.
-QString VirtualGamepad::layoutPath()
+QString VirtualGamepad::layoutPath() const
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-           + QStringLiteral("/wine-mobile-launcher/gamepad-layout.json");
+    const QString configDir =
+        QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    return gamepadLayoutFile(configDir, m_layoutProfile);
 }
 
-QVariantMap VirtualGamepad::loadLayout() const
+static QVariantMap readLayoutFile(const QString &path)
 {
-    QFile file(layoutPath());
+    QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return {};
     const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
     return doc.isObject() ? doc.object().toVariantMap() : QVariantMap();
+}
+
+QVariantMap VirtualGamepad::loadLayout() const
+{
+    const QVariantMap layout = readLayoutFile(layoutPath());
+    if (!layout.isEmpty() || m_layoutProfile.isEmpty())
+        return layout;
+    // Premier lancement d'un profil de jeu : on part de la disposition commune
+    // (celle déjà réglée par l'utilisateur) et on l'enregistre pour ce jeu.
+    const QString configDir =
+        QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    const QVariantMap common = readLayoutFile(gamepadLayoutFile(configDir, QString()));
+    if (!common.isEmpty())
+        saveLayout(common);
+    return common;
 }
 
 void VirtualGamepad::saveLayout(const QVariantMap &layout) const

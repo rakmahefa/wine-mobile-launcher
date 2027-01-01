@@ -28,6 +28,7 @@ QVariant GameModel::data(const QModelIndex &index, int role) const
     case FullscreenRole:  return g.fullscreen;
     case GamepadRole:     return g.gamepad;
     case GamepadOnlyRole: return g.gamepadOnly;
+    case GamepadProfileRole: return g.gamepadProfile;
     case ZinkRole:        return g.zink;
     case WaylandRole:     return g.wayland;
     case TouchMouseRole:  return g.touchMouse;
@@ -64,6 +65,7 @@ QHash<int, QByteArray> GameModel::roleNames() const
         {FullscreenRole, "fullscreen"},
         {GamepadRole,    "gamepad"},
         {GamepadOnlyRole, "gamepadOnly"},
+        {GamepadProfileRole, "gamepadProfile"},
         {ZinkRole,       "zink"},
         {WaylandRole,    "wayland"},
         {TouchMouseRole, "touchMouse"},
@@ -103,6 +105,7 @@ QVariantMap GameModel::get(int row) const
         {"fullscreen", g.fullscreen},
         {"gamepad", g.gamepad},
         {"gamepadOnly", g.gamepadOnly},
+        {"gamepadProfile", g.gamepadProfile},
         {"zink", g.zink},
         {"wayland", g.wayland},
         {"touchMouse", g.touchMouse},

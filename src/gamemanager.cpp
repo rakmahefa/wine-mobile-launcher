@@ -1,8 +1,10 @@
 #include "gamemanager.h"
+
 #include "argsplit.h"
+#include "dxvkmanager.h"
+#include "gamepadlayout.h"
 #include "protonpaths.h"
 #include "resolutionpresets.h"
-#include "dxvkmanager.h"
 
 #include <QCoreApplication>
 
@@ -644,6 +646,7 @@ void GameManager::loadLibrary()
         game.fullscreen = obj.value(QLatin1String("fullscreen")).toBool();
         game.gamepad = obj.value(QLatin1String("gamepad")).toBool();
         game.gamepadOnly = obj.value(QLatin1String("gamepadOnly")).toBool();
+        game.gamepadProfile = obj.value(QLatin1String("gamepadProfile")).toBool();
         game.zink = obj.value(QLatin1String("zink")).toBool();
         game.wayland = obj.value(QLatin1String("wayland")).toBool();
         game.touchMouse = obj.value(QLatin1String("touchMouse")).toBool();
@@ -675,7 +678,7 @@ void GameManager::loadLibrary()
 // tant qu'au moins un de ces jeux est en cours.
 void GameManager::setGamepadGame(const QString &gameId, bool active, int rotation,
                                  bool vibration, int motionMode, double motionSensitivity,
-                                 bool padOnly)
+                                 bool padOnly, const QString &layoutProfile)
 {
     const bool wasActive = gamepadActive();
     if (active)
@@ -748,6 +751,8 @@ void GameManager::setGamepadGame(const QString &gameId, bool active, int rotatio
                         << QString::number(motionSensitivity, 'f', 2);
         if (padOnly)
             overlayArgs << QStringLiteral("--pad-only");
+        if (!layoutProfile.isEmpty())
+            overlayArgs << QStringLiteral("--layout") << layoutProfile;
         if (m_gamepadEditOnLaunch) {
             overlayArgs << QStringLiteral("--edit");
             setGamepadEditOnLaunch(false);
@@ -762,10 +767,17 @@ void GameManager::setGamepadGame(const QString &gameId, bool active, int rotatio
         Q_EMIT gamepadActiveChanged();
 }
 
-void GameManager::editGamepadLayout()
+void GameManager::editGamepadLayout(int row)
 {
     if (m_editProcess)
         return;
+    // Disposition propre au jeu (profil = identifiant du jeu) ou commune.
+    QString layoutProfile;
+    if (row >= 0 && row < m_model->rowCount()) {
+        const QVariantMap game = m_model->get(row);
+        if (game.value(QStringLiteral("gamepadProfile")).toBool())
+            layoutProfile = game.value(QStringLiteral("id")).toString();
+    }
     const QString direction = qEnvironmentVariable("WML_ROTATION", QStringLiteral("right"));
     const int rotation = direction == QLatin1String("left") ? 270
                        : direction == QLatin1String("inverted") ? 180 : 90;
@@ -782,9 +794,11 @@ void GameManager::editGamepadLayout()
         m_editProcess->deleteLater();
         m_editProcess = nullptr;
     });
-    m_editProcess->start(QCoreApplication::applicationFilePath(),
-                         {QStringLiteral("--gamepad-overlay"), QString::number(rotation),
-                          QStringLiteral("--standalone")});
+    QStringList args{QStringLiteral("--gamepad-overlay"), QString::number(rotation),
+                     QStringLiteral("--standalone")};
+    if (!layoutProfile.isEmpty())
+        args << QStringLiteral("--layout") << layoutProfile;
+    m_editProcess->start(QCoreApplication::applicationFilePath(), args);
 }
 
 void GameManager::setGamepadEditOnLaunch(bool on)
@@ -827,6 +841,7 @@ void GameManager::saveLibrary()
         obj.insert(QLatin1String("fullscreen"), game.fullscreen);
         obj.insert(QLatin1String("gamepad"), game.gamepad);
         obj.insert(QLatin1String("gamepadOnly"), game.gamepadOnly);
+        obj.insert(QLatin1String("gamepadProfile"), game.gamepadProfile);
         obj.insert(QLatin1String("zink"), game.zink);
         obj.insert(QLatin1String("wayland"), game.wayland);
         obj.insert(QLatin1String("touchMouse"), game.touchMouse);
@@ -1277,7 +1292,7 @@ void GameManager::addGame(const QString &name, const QString &exePath, const QSt
                           bool vibration, int motionMode, double motionSensitivity,
                           bool fexStats, int fpsLimit, bool networkFiles,
                           const QString &networkServer, const QString &networkShare,
-                          const QString &networkType, bool gamepadOnly)
+                          const QString &networkType, bool gamepadOnly, bool gamepadProfile)
 {
     WineGame game;
     game.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -1292,6 +1307,7 @@ void GameManager::addGame(const QString &name, const QString &exePath, const QSt
     game.fullscreen = fullscreen;
     game.gamepad = gamepad;
     game.gamepadOnly = gamepadOnly;
+    game.gamepadProfile = gamepadProfile;
     game.zink = zink;
     game.wayland = wayland;
     game.touchMouse = touchMouse;
@@ -1322,7 +1338,7 @@ void GameManager::updateGame(int row, const QString &name, const QString &exePat
                              bool vibration, int motionMode, double motionSensitivity,
                              bool fexStats, int fpsLimit, bool networkFiles,
                              const QString &networkServer, const QString &networkShare,
-                             const QString &networkType, bool gamepadOnly)
+                             const QString &networkType, bool gamepadOnly, bool gamepadProfile)
 {
     if (row < 0 || row >= m_model->rowCount())
         return;
@@ -1339,6 +1355,7 @@ void GameManager::updateGame(int row, const QString &name, const QString &exePat
     game.fullscreen = fullscreen;
     game.gamepad = gamepad;
     game.gamepadOnly = gamepadOnly;
+    game.gamepadProfile = gamepadProfile;
     game.zink = zink;
     game.wayland = wayland;
     game.touchMouse = touchMouse;
@@ -1380,6 +1397,12 @@ void GameManager::removeGame(int row)
     // L'icône mise en cache automatiquement ne doit pas survivre au jeu.
     if (isAutoIconPath(game.iconPath))
         QFile::remove(game.iconPath);
+    // La disposition de manette propre au jeu non plus.
+    if (game.gamepadProfile) {
+        const QString configDir =
+            QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+        QFile::remove(gamepadLayoutFile(configDir, game.id));
+    }
     m_model->removeGame(row);
     saveLibrary();
     appendLog(QStringLiteral("Jeu supprimé de la bibliothèque : ") + game.name);
@@ -1603,7 +1626,8 @@ void GameManager::launchGame(int row)
                      : direction == QLatin1String("inverted") ? 180 : 90;
         }
         setGamepadGame(game.id, true, rotation, game.vibration, game.motionMode,
-                       game.motionSensitivity, game.gamepadOnly);
+                       game.motionSensitivity, game.gamepadOnly,
+                       game.gamepadProfile ? game.id : QString());
     }
 
     // Pas de mise en veille / extinction d'écran pendant le jeu.

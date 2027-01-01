@@ -42,12 +42,17 @@ public:
     void setMotionAxis(int code, double value);
     // Bouton Home : retour à l'accueil de Plasma (Afficher le bureau), le jeu continue.
     Q_INVOKABLE void goHome();
-    // Disposition personnalisée des boutons (fichier JSON partagé avec le lanceur) :
-    // { "scale": 1.0, "<contrôle>": { "x": 0..1, "y": 0..1 } } (centre du contrôle,
-    // en fraction de l'écran de jeu).
+    // Disposition personnalisée des boutons (fichiers JSON partagés avec le lanceur) :
+    // { "<contrôle>": { "x": 0..1, "y": 0..1, "s": échelle } } (centre du contrôle,
+    // en fraction de l'écran de jeu) + « opacity », « trackpadSensitivity »,
+    // « hidden », « extra ».
+    // Profil : identifiant du jeu pour une disposition propre au jeu, vide pour la
+    // disposition commune (voir src/gamepadlayout.h).
+    void setLayoutProfile(const QString &profileId) { m_layoutProfile = profileId; }
+    QString layoutProfile() const { return m_layoutProfile; }
     Q_INVOKABLE QVariantMap loadLayout() const;
     Q_INVOKABLE void saveLayout(const QVariantMap &layout) const;
-    static QString layoutPath();
+    QString layoutPath() const;
 
     // Fenêtre de l'overlay : à appeler avant son premier affichage
     // (layer-shell : couche « overlay », sans prise de focus, plein écran).
@@ -64,6 +69,7 @@ private:
     void pushAxis(int code);
 
     int m_fd = -1;
+    QString m_layoutProfile;
     QHash<int, double> m_touchAxis;
     QHash<int, double> m_motionAxis;
     QHash<int, int> m_lastRaw;

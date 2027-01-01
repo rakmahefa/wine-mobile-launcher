@@ -80,7 +80,7 @@ public:
                              const QString &networkServer = {},
                              const QString &networkShare = {},
                              const QString &networkType = {},
-                             bool gamepadOnly = false);
+                             bool gamepadOnly = false, bool gamepadProfile = false);
     Q_INVOKABLE void updateGame(int row, const QString &name, const QString &exePath,
                                 const QString &args, const QString &prefixPath,
                                 const QString &wineBinary, const QString &protonDir,
@@ -93,14 +93,15 @@ public:
                              const QString &networkServer = {},
                              const QString &networkShare = {},
                              const QString &networkType = {},
-                             bool gamepadOnly = false);
+                             bool gamepadOnly = false, bool gamepadProfile = false);
     Q_INVOKABLE void removeGame(int row);
     // Re-extrait l'icône de l'exécutable d'un jeu (remplace l'icône actuelle).
     Q_INVOKABLE void refreshIcon(int row);
 
     Q_INVOKABLE void launchGame(int row);
     // Ouvre l'éditeur de disposition de la manette à l'écran (overlay en mode édition).
-    Q_INVOKABLE void editGamepadLayout();
+    // row >= 0 : édite la disposition propre à ce jeu ; sinon la disposition commune.
+    Q_INVOKABLE void editGamepadLayout(int row = -1);
     Q_INVOKABLE void stopGame(int row);
 
     Q_INVOKABLE void createPrefix(const QString &prefixPath, const QString &wineBinary = {},
@@ -193,7 +194,7 @@ private:
     void applyFullscreenScript();
     void setGamepadGame(const QString &gameId, bool active, int rotation = 0,
                         bool vibration = false, int motionMode = 0, double motionSensitivity = 1.0,
-                        bool padOnly = false);
+                        bool padOnly = false, const QString &layoutProfile = {});
     void appendLog(const QString &line);
     void writeLogFile(const QString &line);
     void appendProcessOutput(const QString &gameName, const QString &text);

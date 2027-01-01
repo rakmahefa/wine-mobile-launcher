@@ -94,10 +94,53 @@ Window {
     Timer { interval: 300; running: true; onTriggered: win.updateMask() }
     Timer { interval: 1500; running: true; onTriggered: win.updateMask() }
 
-    Rectangle {
-        anchors.fill: parent
+    // Fond de l'éditeur : noir opaque + grille bleue à mailles carrées, dans le même
+    // repère tourné que les contrôles (les mailles restent donc carrées à l'écran).
+    Item {
+        id: editBackdrop
+        anchors.centerIn: parent
+        width: win.turned ? win.height : win.width
+        height: win.turned ? win.width : win.height
+        rotation: overlayRotation
         visible: win.editMode
-        color: "#66000000"
+        z: -1
+        // Maille : environ 0,6 « unit », arrondie au pixel
+        readonly property int cell: Math.max(24, Math.round(win.unit * 0.6))
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+        }
+        Repeater {
+            model: Math.ceil(editBackdrop.width / editBackdrop.cell) + 1
+            delegate: Rectangle {
+                x: index * editBackdrop.cell
+                width: index % 4 === 0 ? 2 : 1
+                height: editBackdrop.height
+                color: index % 4 === 0 ? "#553daee9" : "#2b3daee9"
+            }
+        }
+        Repeater {
+            model: Math.ceil(editBackdrop.height / editBackdrop.cell) + 1
+            delegate: Rectangle {
+                y: index * editBackdrop.cell
+                width: editBackdrop.width
+                height: index % 4 === 0 ? 2 : 1
+                color: index % 4 === 0 ? "#553daee9" : "#2b3daee9"
+            }
+        }
+        // Axes du centre, pour placer les contrôles par symétrie
+        Rectangle {
+            x: editBackdrop.width / 2 - 1
+            width: 2
+            height: editBackdrop.height
+            color: "#8c3daee9"
+        }
+        Rectangle {
+            y: editBackdrop.height / 2 - 1
+            width: editBackdrop.width
+            height: 2
+            color: "#8c3daee9"
+        }
     }
 
     Item {

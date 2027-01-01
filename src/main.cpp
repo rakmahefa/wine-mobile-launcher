@@ -43,7 +43,8 @@ void quitOnTerminate(QCoreApplication *app)
 // au-dessus des fenêtres plein écran. Séparé du launcher pour que seule cette
 // fenêtre-là soit une surface layer-shell.
 static int runGamepadOverlay(int argc, char *argv[], int rotation, bool editMode, bool standalone,
-                             bool vibration, int motionMode, double motionSensitivity, bool padOnly)
+                             bool vibration, int motionMode, double motionSensitivity, bool padOnly,
+                             const QString &layoutProfile)
 {
 #ifdef HAVE_LAYERSHELLQT
     LayerShellQt::Shell::useLayerShell();
@@ -53,6 +54,8 @@ static int runGamepadOverlay(int argc, char *argv[], int rotation, bool editMode
     quitOnTerminate(&app);
 
     VirtualGamepad pad;
+    // Disposition de manette : profil propre au jeu, sinon la disposition commune.
+    pad.setLayoutProfile(layoutProfile);
     QString error;
     // Mode édition : pas besoin de manette uinput, on ne fait que déplacer les boutons.
     if (!standalone && !pad.open(&error)) {
@@ -89,11 +92,14 @@ int main(int argc, char *argv[])
             bool edit = false, standalone = false, vibration = false, padOnly = false;
             int motionMode = 0;
             double motionSensitivity = 1.0;
+            QString layoutProfile;
             for (int j = i + 1; j < argc; ++j) {
                 edit = edit || qstrcmp(argv[j], "--edit") == 0;
                 standalone = standalone || qstrcmp(argv[j], "--standalone") == 0;
                 vibration = vibration || qstrcmp(argv[j], "--vibration") == 0;
                 padOnly = padOnly || qstrcmp(argv[j], "--pad-only") == 0;
+                if (qstrcmp(argv[j], "--layout") == 0 && j + 1 < argc)
+                    layoutProfile = QString::fromLocal8Bit(argv[j + 1]);
                 if (qstrcmp(argv[j], "--motion") == 0 && j + 2 < argc) {
                     motionMode = QByteArray(argv[j + 1]).toInt();
                     motionSensitivity = QByteArray(argv[j + 2]).toDouble();
@@ -101,7 +107,7 @@ int main(int argc, char *argv[])
             }
             return runGamepadOverlay(argc, argv, i + 1 < argc ? QByteArray(argv[i + 1]).toInt() : 0,
                                      edit || standalone, standalone, vibration, motionMode,
-                                     motionSensitivity, padOnly);
+                                     motionSensitivity, padOnly, layoutProfile);
         }
     }
 

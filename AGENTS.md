@@ -37,9 +37,12 @@ ctest --test-dir build --output-on-failure
   ces variables demandent les `.so` patchés (`winewayland/`, `win32u/`).
 - L'overlay de la manette est un processus séparé :
   `wine-mobile-launcher --gamepad-overlay <rotation> [--vibration]
-  [--motion <mode> <sensibilité>] [--edit|--standalone] [--pad-only]`.
-  Les réglages globaux de la manette passent par le JSON de disposition, les
-  réglages par jeu par les arguments du processus.
+  [--motion <mode> <sensibilité>] [--edit|--standalone] [--pad-only]
+  [--layout <jeu>]`.
+  `--layout` choisit le profil de disposition : absent = disposition commune
+  (`gamepad-layout.json`), sinon `gamepad-layouts/<jeu>.json` (voir
+  `src/gamepadlayout.h`, chemins calculés et testés). Un profil de jeu encore
+  vide est initialisé à partir de la disposition commune au premier chargement.
 - Pour ajouter un contrôle à la manette : le déclarer dans `content`, l'ajouter
   à `win.controlList`, lui donner un `key` stable et un `DragHandle`
   (`qml/GamepadOverlay.qml`).
