@@ -458,7 +458,7 @@ bool DxvkManager::readPackage(const QString &path, QList<PackageFile> *files,
                                 &contents, error))
                 return false;
             const bool valid = arch == QLatin1String("aarch64-windows")
-                                   ? DxvkPackage::isArm64xPe(contents)
+                                   ? DxvkPackage::isArm64EcPe(contents)
                                    : DxvkPackage::isI386Pe(contents);
             if (!valid) {
                 if (error)

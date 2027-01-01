@@ -33,25 +33,38 @@ static void put64(QByteArray &bytes, int offset, quint64 value)
         bytes[offset + i] = static_cast<char>((value >> (i * 8)) & 0xff);
 }
 
-static QByteArray makeArm64xPe()
+static void putSection(QByteArray &pe, int offset, const char *name,
+                        quint32 virtualSize, quint32 virtualAddress,
+                        quint32 rawSize, quint32 rawOffset)
 {
-    QByteArray pe(0x500, '\0');
+    const QByteArray sectionName(name);
+    for (int i = 0; i < 8; ++i)
+        pe[offset + i] = i < sectionName.size() ? sectionName.at(i) : '\0';
+    put32(pe, offset + 8, virtualSize);
+    put32(pe, offset + 12, virtualAddress);
+    put32(pe, offset + 16, rawSize);
+    put32(pe, offset + 20, rawOffset);
+}
+
+static QByteArray makeArm64EcPe()
+{
+    QByteArray pe(0x800, '\0');
     pe[0] = 'M';
     pe[1] = 'Z';
     put32(pe, 0x3c, 0x80);
     put32(pe, 0x80, 0x00004550);
-    put16(pe, 0x84, 0xaa64);
-    put16(pe, 0x86, 1);
+    put16(pe, 0x84, 0x8664); // ARM64EC COFF Machine is AMD64.
+    put16(pe, 0x86, 3);
     put16(pe, 0x94, 0xf0);
     put16(pe, 0x98, 0x20b);
     put32(pe, 0x98 + 112 + 10 * 8, 0x2000);
 
-    const int section = 0x98 + 0xf0;
-    put32(pe, section + 8, 0x200);
-    put32(pe, section + 12, 0x2000);
-    put32(pe, section + 20, 0x300);
-    put32(pe, 0x300, 0xd0);
-    put64(pe, 0x300 + 0xc8, 0x4000);
+    const int sections = 0x98 + 0xf0;
+    putSection(pe, sections, ".rdata", 0x200, 0x2000, 0x200, 0x400);
+    putSection(pe, sections + 40, ".hexpthk", 0x100, 0x3000, 0x100, 0x600);
+    putSection(pe, sections + 80, ".a64xrm", 0x100, 0x4000, 0x100, 0x700);
+    put32(pe, 0x400, 0xd0);
+    put64(pe, 0x400 + 0xc8, 0x12345678);
     return pe;
 }
 
@@ -86,17 +99,23 @@ int main()
     check(!DxvkPackage::isManagedDllPath("files/lib/wine/other/aarch64-windows/dxgi.dll"),
           "rejects non-DXVK paths");
 
-    const QByteArray arm64x = makeArm64xPe();
-    check(DxvkPackage::isArm64xPe(arm64x), "recognizes ARM64X PE");
-    QByteArray plainArm64 = arm64x;
-    put64(plainArm64, 0x300 + 0xc8, 0);
-    check(!DxvkPackage::isArm64xPe(plainArm64), "rejects plain ARM64 PE");
-    QByteArray wrongMachine = arm64x;
-    put16(wrongMachine, 0x84, 0x8664);
-    check(!DxvkPackage::isArm64xPe(wrongMachine), "rejects x86-64 PE for ARM64X");
+    const QByteArray arm64ec = makeArm64EcPe();
+    check(DxvkPackage::isArm64EcPe(arm64ec), "recognizes ARM64EC PE");
+    QByteArray missingChpe = arm64ec;
+    put64(missingChpe, 0x400 + 0xc8, 0);
+    check(!DxvkPackage::isArm64EcPe(missingChpe), "rejects PE without CHPE metadata");
+    QByteArray nativeArm64 = arm64ec;
+    put16(nativeArm64, 0x84, 0xaa64);
+    check(!DxvkPackage::isArm64EcPe(nativeArm64), "rejects native ARM64 PE");
+    QByteArray missingThunkSection = arm64ec;
+    missingThunkSection[0x98 + 0xf0 + 40] = 'x';
+    check(!DxvkPackage::isArm64EcPe(missingThunkSection), "rejects PE without ARM64EC thunk section");
+    QByteArray missingRangeMap = arm64ec;
+    missingRangeMap[0x98 + 0xf0 + 80] = 'x';
+    check(!DxvkPackage::isArm64EcPe(missingRangeMap), "rejects PE without ARM64X range map");
     check(DxvkPackage::isI386Pe(makeI386Pe()), "recognizes i386 PE");
-    check(!DxvkPackage::isI386Pe(arm64x), "rejects ARM64 PE for i386 directory");
-    check(!DxvkPackage::isArm64xPe(QByteArray("not a PE")), "rejects malformed PE");
+    check(!DxvkPackage::isI386Pe(arm64ec), "rejects ARM64EC PE for i386 directory");
+    check(!DxvkPackage::isArm64EcPe(QByteArray("not a PE")), "rejects malformed PE");
 
     return failures ? 1 : 0;
 }
