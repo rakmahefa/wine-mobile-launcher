@@ -47,7 +47,8 @@ Window {
         { kind: "button", code: btnThumbL, label: "L3" },
         { kind: "button", code: btnThumbR, label: "R3" },
         { kind: "button", code: btnSelect, label: "−" },
-        { kind: "button", code: btnStart, label: "+" }
+        { kind: "button", code: btnStart, label: "+" },
+        { kind: "trackpad", code: -1, label: "Pavé tactile" }
     ]
     property bool paletteOpen: false
 
@@ -147,7 +148,7 @@ Window {
             list.push({ id: id, kind: kind, code: code, label: label })
             extras = list
             l.extra = list
-            l["extra:" + id] = { x: 0.5, y: 0.5 }
+            l["extra:" + id] = kind === "trackpad" ? { x: 0.78, y: 0.62 } : { x: 0.5, y: 0.5 }
             layout = l
             selected = "extra:" + id
             commit()
@@ -423,6 +424,74 @@ Window {
             DragHandle { controlKey: stick.key }
         }
 
+        // Pavé tactile (ajouté par la palette) : le déplacement du doigt dévie le
+        // stick droit puis le ramène au centre, à la manière des pavés de la Steam
+        // Deck — alternative au stick droit pour la caméra des jeux FPS / RPG.
+        component Trackpad: Rectangle {
+            id: padArea
+            property string key
+            property int axisX: win.absRX
+            property int axisY: win.absRY
+            property bool touchZone: true
+            visible: win.editMode || !content.isHidden(key)
+            readonly property real k: content.scaleOf(key)
+            property real lastX: 0
+            property real lastY: 0
+            width: win.unit * 3.2 * k
+            height: win.unit * 2.1 * k
+            radius: win.unit * 0.18 * k
+            color: "#331b1e22"
+            border.color: "#77ffffff"
+            border.width: 2
+            function center() {
+                pad.axis(axisX, 0)
+                pad.axis(axisY, 0)
+            }
+            // La vitesse du doigt dévie le stick ; il se recentre dès que le doigt
+            // s'arrête ou se lève (le maintien de 90 ms évite les à-coups).
+            function steer(p) {
+                const dx = p.x - lastX
+                const dy = p.y - lastY
+                lastX = p.x
+                lastY = p.y
+                pad.axis(axisX, Math.max(-1, Math.min(1, dx / (width * 0.06))))
+                pad.axis(axisY, Math.max(-1, Math.min(1, dy / (height * 0.06))))
+                recenter.restart()
+            }
+            Text {
+                anchors.centerIn: parent
+                text: "PAVÉ"
+                color: "white"
+                font.bold: true
+                font.pixelSize: padArea.height * 0.16
+                opacity: 0.45
+            }
+            Timer {
+                id: recenter
+                interval: 90
+                onTriggered: padArea.center()
+            }
+            MultiPointTouchArea {
+                enabled: !win.editMode
+                anchors.fill: parent
+                maximumTouchPoints: 1
+                onPressed: (points) => {
+                    padArea.lastX = points[0].x
+                    padArea.lastY = points[0].y
+                }
+                onUpdated: (points) => padArea.steer(points[0])
+                onReleased: {
+                    recenter.stop()
+                    padArea.center()
+                }
+                onCanceled: {
+                    recenter.stop()
+                    padArea.center()
+                }
+            }
+            DragHandle { controlKey: padArea.key }
+        }
+
         // Croix directionnelle (hat)
         Item {
             id: dpad
@@ -535,7 +604,7 @@ Window {
 
         // ----- Contrôles ajoutés dans l'éditeur (clé « extra » du JSON) -----
         Repeater {
-            model: content.extras
+            model: content.extras.filter(e => e.kind !== "trackpad")
             delegate: PadButton {
                 required property var modelData
                 key: "extra:" + modelData.id
@@ -544,6 +613,15 @@ Window {
                 x: content.posX(key, width, content.width / 2 - width / 2)
                 y: content.posY(key, height, content.height / 2 - height / 2)
                 DragHandle { controlKey: key }
+            }
+        }
+        Repeater {
+            model: content.extras.filter(e => e.kind === "trackpad")
+            delegate: Trackpad {
+                required property var modelData
+                key: "extra:" + modelData.id
+                x: content.posX(key, width, content.width / 2 - width / 2)
+                y: content.posY(key, height, content.height / 2 - height / 2)
             }
         }
 
