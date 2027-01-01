@@ -94,6 +94,18 @@ int main()
           "accepts managed ARM64 DXGI");
     check(DxvkPackage::isManagedDllPath("files/lib/wine/dxvk/i386-windows/d3d11.dll"),
           "accepts managed i386 D3D11");
+    const QStringList managedDlls = DxvkPackage::dllNames();
+    check(managedDlls.size() == 4, "manages exactly the four DLLs shipped and intended for replacement");
+    check(managedDlls.contains("d3d9.dll"), "includes D3D9");
+    check(managedDlls.contains("d3d10core.dll"), "includes D3D10 core");
+    check(managedDlls.contains("d3d11.dll"), "includes D3D11");
+    check(managedDlls.contains("dxgi.dll"), "includes DXGI");
+    check(!managedDlls.contains("d3d10.dll") && !managedDlls.contains("d3d10_1.dll"),
+          "does not require DLLs absent from the upstream bundle");
+    check(!DxvkPackage::isManagedDllPath("files/lib/wine/dxvk/aarch64-windows/d3d10.dll"),
+          "rejects D3D10 forwarding DLL not shipped in this bundle");
+    check(!DxvkPackage::isManagedDllPath("files/lib/wine/dxvk/aarch64-windows/d3d10_1.dll"),
+          "rejects D3D10_1 forwarding DLL not shipped in this bundle");
     check(!DxvkPackage::isManagedDllPath("files/lib/wine/dxvk/aarch64-windows/d3d8.dll"),
           "leaves Proton's D3D8 untouched");
     check(!DxvkPackage::isManagedDllPath("files/lib/wine/other/aarch64-windows/dxgi.dll"),

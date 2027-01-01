@@ -443,15 +443,17 @@ bool DxvkManager::readPackage(const QString &path, QList<PackageFile> *files,
     QList<PackageFile> extracted;
     for (const QString &arch : {QStringLiteral("aarch64-windows"),
                                 QStringLiteral("i386-windows")}) {
-        int count = 0;
+        QStringList missingDlls;
         bool hasD3d11 = false;
         bool hasDxgi = false;
         for (const QString &dll : DxvkPackage::dllNames()) {
             const QString relative = QStringLiteral("files/lib/wine/dxvk/")
                                      + arch + QLatin1Char('/') + dll;
             const auto found = archiveEntries.constFind(relative);
-            if (found == archiveEntries.cend())
+            if (found == archiveEntries.cend()) {
+                missingDlls.append(dll);
                 continue;
+            }
 
             QByteArray contents;
             if (!processArchive(path, {QStringLiteral("-xOf"), path, found.value()},
@@ -466,13 +468,16 @@ bool DxvkManager::readPackage(const QString &path, QList<PackageFile> *files,
                 return false;
             }
             extracted.append({relative, contents});
-            ++count;
             hasD3d11 |= dll == QLatin1String("d3d11.dll");
             hasDxgi |= dll == QLatin1String("dxgi.dll");
         }
-        if (count != DxvkPackage::dllNames().size() || !hasD3d11 || !hasDxgi) {
-            if (error)
-                *error = QStringLiteral("Le paquet DXVK ne contient pas les DLL D3D11/DXGI ARM64X et i386 attendues.");
+        if (!missingDlls.isEmpty() || !hasD3d11 || !hasDxgi) {
+            if (error) {
+                *error = QStringLiteral("Le paquet DXVK est incomplet pour %1. DLL manquantes : %2")
+                             .arg(arch, missingDlls.isEmpty()
+                                           ? QStringLiteral("d3d11.dll ou dxgi.dll")
+                                           : missingDlls.join(QStringLiteral(", ")));
+            }
             return false;
         }
     }

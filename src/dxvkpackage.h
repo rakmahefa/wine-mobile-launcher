@@ -19,12 +19,12 @@ inline constexpr qint64 FileSize = 6551296;
 
 inline const QStringList dllNames()
 {
-    // d3d8.dll is deliberately left untouched: Proton's steampipe fixups
-    // expect its own copy even when a DXVK bundle does not provide one.
+    // The upstream ARM64EC GPLAsync 3.2.1 package ships d3d10core, d3d11,
+    // d3d9, dxgi and d3d8. Keep d3d8 untouched because Proton's steampipe
+    // fixups require its own copy; this manager deliberately handles the
+    // other four DLLs in both architectures.
     return {
         QStringLiteral("d3d9.dll"),
-        QStringLiteral("d3d10.dll"),
-        QStringLiteral("d3d10_1.dll"),
         QStringLiteral("d3d10core.dll"),
         QStringLiteral("d3d11.dll"),
         QStringLiteral("dxgi.dll")
