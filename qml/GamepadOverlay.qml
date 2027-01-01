@@ -34,7 +34,8 @@ Window {
     // sinon « Terminer » passe en mode jeu (édition au lancement du jeu).
     property bool editMode: overlayEdit
     readonly property real unit: Math.max(48, Math.min(content.width, content.height) / 7)
-    readonly property var controlList: [dpad, leftStick, rightStick, bA, bB, bX, bY, zl, l, zr, r, selectBtn, homeBtn, startBtn]
+    readonly property var controlList: [dpad, leftStick, rightStick, bA, bB, bX, bY, zl, l, zr, r,
+                                         l3, r3, selectBtn, homeBtn, startBtn]
 
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
     color: "transparent"
@@ -382,6 +383,14 @@ Window {
         // Sticks : gauche au-dessus de la croix, droit sous les boutons
         Stick { id: leftStick; key: "leftStick"; axisX: win.absX; axisY: win.absY; x: content.posX(key, width, win.unit * 0.5); y: content.posY(key, height, dpad.y - height - win.unit * 0.3) }
         Stick { id: rightStick; key: "rightStick"; axisX: win.absRX; axisY: win.absRY; x: content.posX(key, width, content.width - width - win.unit * 0.5); y: content.posY(key, height, content.height - height - win.unit * 0.4) }
+
+        // Clics de stick (L3 / R3) : boutons séparés, un appui sur le stick servant au déplacement
+        SmallButton { id: l3; key: "l3"; label: "L3"; code: win.btnThumbL
+            x: content.posX(key, width, leftStick.x + leftStick.width + win.unit * 0.25)
+            y: content.posY(key, height, leftStick.y + leftStick.height / 2 - height / 2) }
+        SmallButton { id: r3; key: "r3"; label: "R3"; code: win.btnThumbR
+            x: content.posX(key, width, rightStick.x - width - win.unit * 0.25)
+            y: content.posY(key, height, rightStick.y + rightStick.height / 2 - height / 2) }
 
         // Boutons ABXY : quatre contrôles indépendants (disposition Nintendo : A à droite, B en bas,
         // X en haut, Y à gauche ; codes Xbox : A = SOUTH, B = EAST). Positions par défaut en losange.
