@@ -1,0 +1,64 @@
+# AGENTS.md — Wine Mobile Launcher
+
+Lanceur Wine pour Plasma Mobile (Qt 6 / QML / Kirigami). Réglages par jeu dans
+`~/.local/share/wine-mobile-launcher/library.json`, disposition de la manette
+tactile dans `~/.config/wine-mobile-launcher/gamepad-layout.json`.
+
+## Compiler et tester
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+- Tests unitaires : ctest (`tests/`). Les helpers testables sans Qt Gui vivent
+  dans des en-têtes purs (`src/argsplit.h`, `src/protonpaths.h`,
+  `src/resolutionpresets.h`) : les tests les incluent directement.
+- Vérification QML (sans build complet) : `qmllint qml/*.qml`. Les
+  avertissements « Unqualified access » sur `pad`, `overlayRotation`, etc. sont
+  normaux (context properties injectées par `src/main.cpp`).
+- Le test `qml_smoke` lance le binaire avec `--smoke-test` (plateforme offscreen).
+
+## Conventions
+
+- Code, commentaires et messages d'interface en français.
+- Une nouvelle option par jeu = un champ `WineGame` + rôle dans `GameModel` +
+  lecture/écriture JSON dans `GameManager` (loadLibrary/saveLibrary,
+  addGame/updateGame) + réglage QML dans `qml/EditGamePage.qml`.
+- Les options Wayland sont transmises par variables d'environnement dans
+  `GameManager::launchGame` (`WINE_WAYLAND_*`, `PROTON_ENABLE_WAYLAND`, …) ;
+  ces variables demandent les `.so` patchés (`winewayland/`, `win32u/`).
+- L'overlay de la manette est un processus séparé :
+  `wine-mobile-launcher --gamepad-overlay <rotation> [--vibration]
+  [--motion <mode> <sensibilité>] [--edit|--standalone] [--pad-only]`.
+  Les réglages globaux de la manette passent par le JSON de disposition, les
+  réglages par jeu par les arguments du processus.
+- Pour ajouter un contrôle à la manette : le déclarer dans `content`, l'ajouter
+  à `win.controlList`, lui donner un `key` stable et un `DragHandle`
+  (`qml/GamepadOverlay.qml`).
+
+## Branche `oneplus8` — feuille de route
+
+Cible : OnePlus 8 (dalle 1080×2400, ratio 20:9) sur Arch Linux ARM / Plasma
+Mobile. Chaque point est un commit séparé.
+
+1. **Résolutions au ratio de l'écran.** Les paliers de « Résolution maximale
+   vue par le jeu » sont calculés depuis l'écran réel (côté court et ratio,
+   `src/resolutionpresets.h`) au lieu d'une liste 16:9 figée : 2400×1080,
+   2000×900, 1800×810, 1600×720, 1200×540, 800×360 sur un OnePlus 8. La valeur
+   `WINE_WAYLAND_MAX_HEIGHT` reste un plafond de côté court ; le pilote Wayland
+   patché conserve les proportions de la dalle.
+2. **Transparence de la manette.** Clé `opacity` (0,15–1) du JSON de
+   disposition, curseur dans l'éditeur, appliquée en jeu.
+3. **Boutons L3 / R3.** `BTN_THUMBL` (0x13d) / `BTN_THUMBR` (0x13e), contrôles
+   `l3` / `r3` (déjà déclarés côté uinput).
+4. **Ajout / suppression de boutons.** Clés `extra` (liste de boutons
+   ajoutés) et `hidden` (contrôles par défaut masqués) du JSON ; palette de
+   fonctions dans l'éditeur.
+5. **Pavé tactile.** Contrôle `trackpad` (ajouté via la palette) : le
+   déplacement du doigt dévie le stick droit puis recentre, alternative au
+   stick droit pour la caméra (FPS/RPG).
+6. **Manette uniquement.** Option par jeu `gamepadOnly` : l'overlay capte tout
+   l'écran (masque d'entrée plein écran) et le jeu ne reçoit plus aucun appui
+   tactile hors manette (`--pad-only`).
