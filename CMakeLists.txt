@@ -24,7 +24,7 @@ find_package(LayerShellQt QUIET)
 
 qt_add_executable(wine-mobile-launcher src/main.cpp src/virtualgamepad.h src/virtualgamepad.cpp
     src/phonehardware.h src/phonehardware.cpp src/phonefeatures.h src/phonefeatures.cpp
-    src/argsplit.h src/protonpaths.h
+    src/argsplit.h src/protonpaths.h src/resolutionpresets.h
     src/dxvkmanager.h src/dxvkmanager.cpp src/dxvkpackage.h)
 target_compile_definitions(wine-mobile-launcher PRIVATE WML_VERSION="${PROJECT_VERSION}")
 
@@ -90,6 +90,11 @@ if(BUILD_TESTING)
     target_include_directories(test_dxvkpackage PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_dxvkpackage PRIVATE Qt6::Core)
     add_test(NAME dxvkpackage COMMAND test_dxvkpackage)
+
+    add_executable(test_resolutionpresets tests/test_resolutionpresets.cpp)
+    target_include_directories(test_resolutionpresets PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_resolutionpresets PRIVATE Qt6::Core)
+    add_test(NAME resolutionpresets COMMAND test_resolutionpresets)
 
     add_test(NAME qml_smoke COMMAND wine-mobile-launcher --smoke-test)
     set_tests_properties(qml_smoke PROPERTIES TIMEOUT 60 ENVIRONMENT

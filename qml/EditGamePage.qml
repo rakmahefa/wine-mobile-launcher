@@ -85,6 +85,9 @@ Kirigami.ScrollablePage {
     }
 
     property int gameIndex: -1
+    // Valeur enregistrée pour les paliers de résolution (la liste est calculée
+    // depuis l'écran) : conservée même si elle n'est plus proposée.
+    property int savedMaxHeight: 0
     property bool prefixCreating: false
     property var networkServers: []
     property var networkShares: []
@@ -128,6 +131,7 @@ Kirigami.ScrollablePage {
             waylandCheck.checked = g.wayland
             touchMouseCheck.checked = g.touchMouse
             fsrCheck.checked = g.fsr
+            root.savedMaxHeight = g.maxHeight
             maxHeightBox.currentIndex = Math.max(0, maxHeightBox.values.indexOf(g.maxHeight))
             vibrationCheck.checked = g.vibration
             motionModeBox.currentIndex = g.motionMode
@@ -803,16 +807,40 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                 }
                 InfoButton {
-                    description: "Plafonne la résolution d'écran annoncée à Wine (côté court, mêmes proportions : WINE_WAYLAND_MAX_HEIGHT). Les jeux qui prennent la résolution de l'écran rendent plus petit ; l'image est ensuite agrandie. Nécessite le winewayland.so modifié."
+                    description: "Plafonne la résolution d'écran annoncée à Wine (côté court : WINE_WAYLAND_MAX_HEIGHT). Les paliers suivent le ratio de votre dalle : sur un écran 1080×2400 (OnePlus 8) ils valent 2400×1080, 2000×900, 1800×810, 1600×720, 1200×540 et 800×360. Les jeux qui prennent la résolution de l'écran rendent plus petit ; l'image est ensuite agrandie. Nécessite le winewayland.so modifié."
                 }
             }
 
             QQC2.ComboBox {
                 id: maxHeightBox
-                readonly property var values: [0, 1080, 900, 720, 576, 480, 407]
+                // { label, height } : paliers calculés depuis la dalle, plus la
+                // valeur déjà enregistrée pour ce jeu si elle a disparu de la liste.
+                readonly property var entries: {
+                    const list = GameManager.resolutionPresets.slice()
+                    const saved = root.savedMaxHeight
+                    if (saved > 0) {
+                        let found = false
+                        for (let i = 0; i < list.length; ++i) {
+                            if (list[i].height === saved) {
+                                found = true
+                                break
+                            }
+                        }
+                        if (!found)
+                            list.push({ label: saved + "p (ancien réglage)", height: saved })
+                    }
+                    return list
+                }
+                readonly property var values: {
+                    const list = []
+                    for (let i = 0; i < entries.length; ++i)
+                        list.push(entries[i].height)
+                    return list
+                }
                 enabled: waylandCheck.checked
                 Layout.fillWidth: true
-                model: ["Aucune limite", "1080p", "900p", "720p", "576p", "480p", "407p (taille logique Plasma, 1/3)"]
+                model: entries
+                textRole: "label"
                 onActivated: root.scheduleSave()
             }
 

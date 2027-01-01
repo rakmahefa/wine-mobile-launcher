@@ -42,6 +42,9 @@ class GameManager : public QObject
     Q_PROPERTY(bool gamepadActive READ gamepadActive NOTIFY gamepadActiveChanged)
     // Au prochain lancement d'un jeu avec la manette, l'éditeur de disposition s'ouvre dans le jeu.
     Q_PROPERTY(bool gamepadEditOnLaunch READ gamepadEditOnLaunch WRITE setGamepadEditOnLaunch NOTIFY gamepadEditOnLaunchChanged)
+    // Paliers de « résolution maximale vue par le jeu » calculés depuis la dalle
+    // (côté court et ratio de l'écran) : { label, height }.
+    Q_PROPERTY(QVariantList resolutionPresets READ resolutionPresets CONSTANT)
 
 public:
     explicit GameManager(QObject *parent = nullptr);
@@ -61,6 +64,7 @@ public:
     bool gamepadActive() const { return !m_gamepadGames.isEmpty(); }
     bool gamepadEditOnLaunch() const { return m_gamepadEditOnLaunch; }
     void setGamepadEditOnLaunch(bool on);
+    QVariantList resolutionPresets() const;
 
     void setViewMode(const QString &mode);
 

@@ -1,6 +1,7 @@
 #include "gamemanager.h"
 #include "argsplit.h"
 #include "protonpaths.h"
+#include "resolutionpresets.h"
 #include "dxvkmanager.h"
 
 #include <QCoreApplication>
@@ -787,6 +788,20 @@ void GameManager::setGamepadEditOnLaunch(bool on)
         return;
     m_gamepadEditOnLaunch = on;
     Q_EMIT gamepadEditOnLaunchChanged();
+}
+
+QVariantList GameManager::resolutionPresets() const
+{
+    QSize physical;
+    int logicalShortSide = 0;
+    if (const QScreen *screen = QGuiApplication::primaryScreen()) {
+        // Qt rapporte la géométrie logique : la dalle se lit en pixels physiques.
+        const qreal dpr = screen->devicePixelRatio();
+        const QRect geometry = screen->geometry();
+        physical = QSize(qRound(geometry.width() * dpr), qRound(geometry.height() * dpr));
+        logicalShortSide = qMin(geometry.width(), geometry.height());
+    }
+    return ::resolutionPresets(physical, logicalShortSide);
 }
 
 void GameManager::saveLibrary()

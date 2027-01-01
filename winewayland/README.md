@@ -22,7 +22,7 @@ et graphisme ») ; elles ne servent à la main que pour tester.
 | `WINE_WAYLAND_ROTATE=90\|270` | Wine voit un écran paysage, les tampons sont rendus en paysage et KWin les pivote (`wl_surface.set_buffer_transform`). Absente : aucune rotation. |
 | `WINE_WAYLAND_KEEP_ASPECT=1` | Garde les proportions de l'image du jeu quand il change de résolution : la surface cliente est réduite au rectangle ajusté, sur un fond noir opaque. Nécessite le `win32u.so` modifié (voir `../win32u/`), qui publie la taille de la swapchain. |
 | `WINE_WAYLAND_TOUCH_MOUSE=1` | Le premier doigt émule la souris (déplacement absolu + clic gauche). Par défaut le tactile n'envoie que les événements tactiles Windows. |
-| `WINE_WAYLAND_MAX_HEIGHT=<n>` | Plafonne la résolution d'écran annoncée à Wine (côté court, mêmes proportions ; ex. 576 → 1280×576 sur un écran 2712×1220). L'échelle fractionnaire des fenêtres est ajustée du même rapport pour que le compositeur affiche toujours un plein écran. Les jeux qui prennent la résolution de l'écran rendent donc plus petit. |
+| `WINE_WAYLAND_MAX_HEIGHT=<n>` | Plafonne la résolution d'écran annoncée à Wine (côté court, proportions de la dalle conservées ; ex. 576 → 1280×576 sur un écran 2712×1220, 900 → 2000×900 sur un OnePlus 8). Le lanceur propose des paliers déduits de l'écran (fractions du côté court : 1, 5/6, 3/4, 2/3, 1/2, 1/3). L'échelle fractionnaire des fenêtres est ajustée du même rapport pour que le compositeur affiche toujours un plein écran. Les jeux qui prennent la résolution de l'écran rendent donc plus petit. |
 | `WINE_WAYLAND_TOUCH_FLIP=x\|y\|xy` | Test : inverse les axes du tactile. |
 
 Avec `WINEDEBUG=+waylanddrv` (ou `+cursor` pour le tactile), le pilote trace la
