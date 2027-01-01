@@ -46,6 +46,10 @@ ctest --test-dir build --output-on-failure
 - Pour ajouter un contrôle à la manette : le déclarer dans `content`, l'ajouter
   à `win.controlList`, lui donner un `key` stable et un `DragHandle`
   (`qml/GamepadOverlay.qml`).
+- L'éditeur de disposition s'affiche sur un fond noir et une grille bleue
+  (`editBackdrop`, maille = 0,6 « unit » arrondie, une ligne sur quatre plus
+  marquée, axes au centre) : le repère est tourné comme `content` pour garder
+  des mailles carrées à l'écran.
 
 ## Branche `oneplus8` — feuille de route
 
