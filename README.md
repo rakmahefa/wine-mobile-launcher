@@ -14,13 +14,14 @@ Un lanceur d'applications Windows (Wine) léger, dans l'esprit de **Lutris**, co
 - **Manette à l'écran** : manette tactile virtuelle (uinput) à disposition personnalisable, bouton ⌂ vers l'accueil de Plasma
 - **Réglages enregistrés automatiquement** (fiche du jeu et paramètres)
 - **Runner configurable** : Wine système (`wine`), binaire personnalisé (Wine-GE…) ou **GE-Proton / Proton** (y compris les builds **aarch64**), avec détection automatique
+- **Gestion DXVK ARM64** : sélection du DXVK fourni par GE-Proton ou installation réversible d'une build ARM64X adaptée aux GPU Adreno 6xx ; téléchargement vérifié par SHA-256, sauvegarde des DLL originales et restauration
 - **Journal intégré** : sortie stdout/stderr de Wine consultable depuis la page du jeu
 - **Journal verbose** : si l'option est cochée, le journal est aussi recopié dans le terminal et enregistré dans `~/.local/share/wine-mobile-launcher/wine-mobile-launcher.log` (rotation à 5 Mo)
 - **Persistance** : bibliothèque en JSON dans `~/.local/share/wine-mobile-launcher/` (chemin AppData standard)
 
 ## Dépendances
 
-**Runtime** : `wine` (paquet de votre distribution), Qt 6.5+, Kirigami (modules QML KDE), `icoutils` (extraction des icônes des exécutables).
+**Runtime** : `wine` (paquet de votre distribution), Qt 6.8+, Kirigami (modules QML KDE), `icoutils` (extraction des icônes des exécutables), `zstd` (lecture des paquets de composants DXVK).
 
 **Compilation** (Debian / Ubuntu / KDE Neon) :
 
@@ -82,6 +83,14 @@ Dans **Paramètres → Dossier GE-Proton par défaut** (ou, par jeu, dans le cha
 - avertit dans le journal si le runner est un binaire x86_64 sur un hôte aarch64 (il faut alors box64/FEX, ou une build GE-Proton aarch64).
 
 `python3` doit être installé. Aucun runtime Steam / pressure-vessel n'est utilisé.
+
+### Gestionnaire DXVK Adreno 6xx
+
+Dans la fiche du jeu, le sélecteur « Moteur Direct3D » permet de conserver les DLL DXVK d'origine de GE-Proton ou de gérer une build ARM64X conçue pour Adreno 6xx. Le paquet est téléchargé depuis les releases DroidDeck Components, vérifié par taille et SHA-256, puis contrôlé avant installation (PE ARM64X dans `aarch64-windows`, PE i386 dans `i386-windows`). Seules les DLL DXVK listées sont remplacées ; `d3d8.dll` et les autres composants restent intacts.
+
+Avant tout remplacement, les fichiers et liens symboliques d'origine sont sauvegardés dans les données de l'application, hors du runner. Le bouton de restauration remet ces fichiers à l'identique. L'application refuse de modifier un runner utilisé par un jeu détecté dans ses processus. Fermez également tout jeu lancé par un autre launcher avant de gérer ses DLL.
+
+La première version proposée est le paquet ARM64EC `dxvk-gplasync-arm64ec-3.2.1-a6xx-1` publié par [DroidDeck Components](https://github.com/The412Banner/DroidDeck), dont le [correctif DXVK rend facultatifs les accès storage buffer 8/16 bits](https://github.com/The412Banner/DroidDeck/blob/main/tools/dxvk/patches/0018-dxvk-make-8-and-16-bit-storage-buffer-access-optional.patch). Ce n'est pas le DXVK générique 2.7.1. Le nom, la taille et le SHA-256 de l'archive sont épinglés dans le code ; une modification du paquet distant est donc rejetée. Sa compatibilité reste à valider jeu par jeu sur le matériel cible. Le gestionnaire ne modifie ni Mesa/Turnip, ni le noyau, ni les préfixes Wine.
 
 ## Utilisation
 

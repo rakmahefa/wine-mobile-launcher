@@ -10,7 +10,7 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/rakmahefa/wine-mobile-launcher"
 license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-svg' 'layer-shell-qt'
-         'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'icoutils')
+         'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'icoutils' 'tar' 'zstd')
 makedepends=('cmake')
 optdepends=('wine: exécuter les applications Windows (sinon GE-Proton à extraire à la main)'
             'python: lancer GE-Proton'

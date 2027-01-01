@@ -1,5 +1,7 @@
 #include "gamemanager.h"
 #include "argsplit.h"
+#include "protonpaths.h"
+#include "dxvkmanager.h"
 
 #include <QCoreApplication>
 
@@ -488,6 +490,37 @@ GameManager::GameManager(QObject *parent)
     : QObject(parent)
 {
     m_model = new GameModel(this);
+    m_dxvkManager = new DxvkManager(this);
+    m_dxvkManager->setRunnerInUseCheck([this](const QString &targetRunner) {
+        for (const WineGame &game : m_model->games()) {
+            if (!m_processes.contains(game.id))
+                continue;
+
+            QString selectedRunner;
+            if (!game.protonDir.trimmed().isEmpty()) {
+                selectedRunner = game.protonDir.trimmed();
+            } else if (game.wineBinary.trimmed().isEmpty()) {
+                // The default Proton runner is considered only when the game
+                // has no per-game Proton or Wine override.
+                selectedRunner = m_defaultProtonDir.trimmed();
+            }
+            if (selectedRunner.isEmpty())
+                continue;
+            if (selectedRunner == QLatin1String("~"))
+                selectedRunner = QDir::homePath();
+            else if (selectedRunner.startsWith(QStringLiteral("~/")))
+                selectedRunner = QDir::homePath() + selectedRunner.mid(1);
+
+            const QFileInfo info(selectedRunner);
+            const QString canonical = info.canonicalFilePath();
+            const QString resolved = canonical.isEmpty()
+                                         ? QDir::cleanPath(info.absoluteFilePath())
+                                         : canonical;
+            if (resolved == targetRunner)
+                return true;
+        }
+        return false;
+    });
     m_defaultWineBinary = m_settings.value(QStringLiteral("defaultWineBinary")).toString();
     m_defaultProtonDir = m_settings.value(QStringLiteral("defaultProtonDir")).toString();
     const QString defaultPrefix =
@@ -823,12 +856,16 @@ QString protonRootFor(const QFileInfo &info)
 // « dist/bin » (anciennes versions).
 QString protonBinDir(const QString &root)
 {
-    for (const char *sub : {"/files/bin", "/dist/bin"}) {
-        const QString dir = root + QLatin1String(sub);
-        if (QFileInfo(dir).isDir())
-            return dir;
-    }
-    return {};
+    // GE-Proton selects files/bin-arm64 on native AArch64 hosts by default.
+    // Match Proton's PROTON_USE_ARM64 switch so wineserver and architecture
+    // checks use the same binaries as the Proton launcher itself.
+    const QString arch = QSysInfo::currentCpuArchitecture();
+    const bool nativeArm64 = arch == QLatin1String("arm64")
+                             || arch == QLatin1String("aarch64");
+    const bool useArm64 = nativeArm64
+                          && qEnvironmentVariable("PROTON_USE_ARM64", QStringLiteral("1"))
+                                 == QLatin1String("1");
+    return protonBinDirFor(root, useArm64);
 }
 
 // Architecture (e_machine) d'un binaire ELF, ou -1 si illisible.

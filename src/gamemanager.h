@@ -16,6 +16,7 @@
 #include <QtQml>
 
 #include "gamemodel.h"
+#include "dxvkmanager.h"
 
 // Cœur de l'application : bibliothèque persistante (JSON), lancement Wine,
 // arrêt via wineserver, création de préfixes, journal d'exécution.
@@ -26,6 +27,7 @@ class GameManager : public QObject
     QML_ELEMENT
 
     Q_PROPERTY(GameModel* model READ model CONSTANT)
+    Q_PROPERTY(DxvkManager* dxvk READ dxvk CONSTANT)
     Q_PROPERTY(QString logOutput READ logOutput NOTIFY logChanged)
     Q_PROPERTY(QString defaultWineBinary READ defaultWineBinary
                WRITE setDefaultWineBinary NOTIFY defaultWineBinaryChanged)
@@ -45,6 +47,7 @@ public:
     explicit GameManager(QObject *parent = nullptr);
 
     GameModel *model() const { return m_model; }
+    DxvkManager *dxvk() const { return m_dxvkManager; }
     QString logOutput() const { return m_log; }
     QString defaultWineBinary() const { return m_defaultWineBinary; }
     void setDefaultWineBinary(const QString &binary);
@@ -221,6 +224,7 @@ private:
                            QStringList &arguments) const;
 
     GameModel *m_model = nullptr;
+    DxvkManager *m_dxvkManager = nullptr;
     QHash<QString, QProcess *> m_processes; // id de jeu -> processus wine
     QString m_log;
     QSettings m_settings;
