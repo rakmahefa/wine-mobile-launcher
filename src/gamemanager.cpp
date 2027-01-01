@@ -1,5 +1,6 @@
 #include "gamemanager.h"
 #include "argsplit.h"
+#include "protonpaths.h"
 
 #include <QCoreApplication>
 
@@ -823,12 +824,16 @@ QString protonRootFor(const QFileInfo &info)
 // « dist/bin » (anciennes versions).
 QString protonBinDir(const QString &root)
 {
-    for (const char *sub : {"/files/bin", "/dist/bin"}) {
-        const QString dir = root + QLatin1String(sub);
-        if (QFileInfo(dir).isDir())
-            return dir;
-    }
-    return {};
+    // GE-Proton selects files/bin-arm64 on native AArch64 hosts by default.
+    // Match Proton's PROTON_USE_ARM64 switch so wineserver and architecture
+    // checks use the same binaries as the Proton launcher itself.
+    const QString arch = QSysInfo::currentCpuArchitecture();
+    const bool nativeArm64 = arch == QLatin1String("arm64")
+                             || arch == QLatin1String("aarch64");
+    const bool useArm64 = nativeArm64
+                          && qEnvironmentVariable("PROTON_USE_ARM64", QStringLiteral("1"))
+                                 == QLatin1String("1");
+    return protonBinDirFor(root, useArm64);
 }
 
 // Architecture (e_machine) d'un binaire ELF, ou -1 si illisible.

@@ -24,7 +24,7 @@ find_package(LayerShellQt QUIET)
 
 qt_add_executable(wine-mobile-launcher src/main.cpp src/virtualgamepad.h src/virtualgamepad.cpp
     src/phonehardware.h src/phonehardware.cpp src/phonefeatures.h src/phonefeatures.cpp
-    src/argsplit.h)
+    src/argsplit.h src/protonpaths.h)
 target_compile_definitions(wine-mobile-launcher PRIVATE WML_VERSION="${PROJECT_VERSION}")
 
 qt_add_qml_module(wine-mobile-launcher
@@ -78,6 +78,11 @@ if(BUILD_TESTING)
     target_include_directories(test_argsplit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_argsplit PRIVATE Qt6::Core)
     add_test(NAME argsplit COMMAND test_argsplit)
+
+    add_executable(test_protonpaths tests/test_protonpaths.cpp)
+    target_include_directories(test_protonpaths PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_protonpaths PRIVATE Qt6::Core)
+    add_test(NAME protonpaths COMMAND test_protonpaths)
 
     add_test(NAME qml_smoke COMMAND wine-mobile-launcher --smoke-test)
     set_tests_properties(qml_smoke PROPERTIES TIMEOUT 60 ENVIRONMENT
