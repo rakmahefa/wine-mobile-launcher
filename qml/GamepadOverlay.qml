@@ -133,6 +133,14 @@ Window {
             const p = layout[key]
             return p && p.s > 0 ? p.s : 1
         }
+        // Sensibilité du pavé tactile (clé « trackpadSensitivity » du JSON) :
+        // multiplicateur de la déflexion du stick droit (0,25 = lent, 4 = vif).
+        // À 1, il faut height × 0,10 pixels de doigt pour dévier le stick à fond.
+        readonly property real padSensitivity: layout.trackpadSensitivity !== undefined
+                                               ? Math.max(0.25, Math.min(4, layout.trackpadSensitivity))
+                                               : 2
+        // Le réglage ne sert que s'il y a un pavé tactile sur l'écran.
+        readonly property bool hasTrackpad: extras.some(e => e.kind === "trackpad")
         // Boutons ajoutés dans l'éditeur : { id, kind, code, label } (clé « extra »)
         property var extras: []
         // Contrôles par défaut masqués (clé « hidden »)
@@ -217,6 +225,17 @@ Window {
             const l = Object.assign({}, layout)
             l.opacity = Math.max(0.15, Math.min(1, v))
             layout = l
+        }
+        // Sensibilité du pavé tactile (0,25 = lent, 4 = vif), arrondie au centième
+        // pour garder un JSON stable.
+        function setPadSensitivity(v) {
+            const l = Object.assign({}, layout)
+            l.trackpadSensitivity = Math.round(Math.max(0.25, Math.min(4, v)) * 100) / 100
+            layout = l
+        }
+        // Affichage « ×2 » ou « ×1,25 » dans le curseur
+        function sensitivityText() {
+            return "×" + (Math.round(padSensitivity * 100) / 100).toString().replace(".", ",")
         }
         function commit() {
             pad.saveLayout(layout)
@@ -456,13 +475,16 @@ Window {
             }
             // La vitesse du doigt dévie le stick ; il se recentre dès que le doigt
             // s'arrête ou se lève (le maintien de 90 ms évite les à-coups).
+            // Déflexion = déplacement du doigt / course ; la course diminue quand
+            // la sensibilité augmente (réglage de l'éditeur).
+            readonly property real travel: height * 0.10 / content.padSensitivity
             function steer(p) {
                 const dx = p.x - lastX
                 const dy = p.y - lastY
                 lastX = p.x
                 lastY = p.y
-                pad.axis(axisX, Math.max(-1, Math.min(1, dx / (width * 0.06))))
-                pad.axis(axisY, Math.max(-1, Math.min(1, dy / (height * 0.06))))
+                pad.axis(axisX, Math.max(-1, Math.min(1, dx / travel)))
+                pad.axis(axisY, Math.max(-1, Math.min(1, dy / travel)))
                 recenter.restart()
             }
             Text {
@@ -674,7 +696,7 @@ Window {
                 color: "white"
                 font.bold: true
                 font.pixelSize: win.unit * 0.28
-                text: "Glisse un contrôle pour le placer ; touche-le puis − / + pour sa taille, Supprimer pour l'enlever ; la transparence s'applique en jeu"
+                text: "Glisse un contrôle pour le placer ; touche-le puis − / + pour sa taille, Supprimer pour l'enlever ; la transparence et la sensibilité du pavé s'appliquent en jeu"
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -752,6 +774,59 @@ Window {
                         function apply(p) {
                             const x = Math.max(0, Math.min(opacityTrack.width, p.x))
                             content.setOpacity(0.15 + 0.85 * x / opacityTrack.width)
+                        }
+                        onPressed: (points) => apply(points[0])
+                        onUpdated: (points) => apply(points[0])
+                        onReleased: content.commit()
+                        onCanceled: content.commit()
+                    }
+                }
+            }
+            // Curseur de sensibilité du pavé tactile : 0,25 (lent) à 4 (vif).
+            // Masqué tant qu'aucun pavé n'est sur l'écran.
+            Row {
+                visible: content.hasTrackpad
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: win.unit * 0.15
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: "white"
+                    font.bold: true
+                    font.pixelSize: win.unit * 0.28
+                    text: "Sensibilité du pavé"
+                }
+                Item {
+                    id: sensitivityTrack
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: win.unit * 3
+                    height: win.unit * 0.36
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: "#66202428"
+                        border.color: "#aaffffff"
+                        border.width: 2
+                    }
+                    Rectangle {
+                        width: parent.width * (content.padSensitivity - 0.25) / 3.75
+                        height: parent.height
+                        radius: height / 2
+                        color: "#cc3daee9"
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        color: "white"
+                        font.bold: true
+                        font.pixelSize: sensitivityTrack.height * 0.7
+                        text: content.sensitivityText()
+                    }
+                    MultiPointTouchArea {
+                        anchors.fill: parent
+                        anchors.margins: -win.unit * 0.12
+                        maximumTouchPoints: 1
+                        function apply(p) {
+                            const x = Math.max(0, Math.min(sensitivityTrack.width, p.x))
+                            content.setPadSensitivity(0.25 + 3.75 * x / sensitivityTrack.width)
                         }
                         onPressed: (points) => apply(points[0])
                         onUpdated: (points) => apply(points[0])
