@@ -134,7 +134,7 @@ assets/                    icône SVG, .desktop, metainfo (AppStream)
 
 ## Statut
 
-Version 0.2.x, testée sur un Xiaomi 12T Pro (ALARM, Plasma Mobile, GE-Proton aarch64). Les options Wayland, tactile, résolution maximale et FSR demandent les fichiers Wine modifiés (`winewayland.so`, `win32u.so`), à copier à la main dans GE-Proton ; le reste fonctionne avec un Proton standard. Retours de compilation et rapports de bug bienvenus.
+Version 0.2.x, testée sur un Xiaomi 12T Pro (ALARM, Plasma Mobile, GE-Proton aarch64). La branche `oneplus8` adapte les paliers de résolution à une dalle 20:9 (OnePlus 8, 1080×2400) et ajoute à la manette la transparence, les boutons L3/R3, l'ajout/suppression de boutons, un pavé tactile de caméra et l'option « Manette uniquement ». Les options Wayland, tactile, résolution maximale et FSR demandent les fichiers Wine modifiés (`winewayland.so`, `win32u.so`), à copier à la main dans GE-Proton ; le reste fonctionne avec un Proton standard. Retours de compilation et rapports de bug bienvenus.
 
 ## Licence
 
@@ -148,8 +148,8 @@ Réglages par jeu, enregistrés automatiquement :
 - **Tactile émulé en souris** : le premier doigt déplace le curseur et clique (`WINE_WAYLAND_TOUCH_MOUSE`).
 - **Résolution maximale vue par le jeu** : aucune limite, puis des paliers calculés depuis votre dalle (côté court et ratio de l'écran conservés) : sur un OnePlus 8 (1080×2400) ils valent 2400×1080, 2000×900, 1800×810, 1600×720, 1200×540 et 800×360, avec en plus la taille logique de Plasma ; plafonne la résolution d'écran annoncée à Wine (`WINE_WAYLAND_MAX_HEIGHT`) pour que les jeux qui s'adaptent à l'écran rendent plus petit.
 - **Agrandissement FSR** : quand le jeu rend plus petit que l'écran, l'image est agrandie en FSR 1 plutôt qu'étirée (`WINE_FULLSCREEN_FORCE_FSHACK` + `WINE_FULLSCREEN_FSR`).
-- **Manette uniquement** : l'overlay de la manette capte tout l'écran, le jeu ne reçoit plus aucun appui tactile en dehors des boutons de la manette à l'écran (le clavier et la souris physiques ne sont pas concernés). Utile quand la manette suffit et que la paume ou la poche déclenche des touches.
 - **OpenGL via Zink**, **Manette à l'écran** (voir plus bas ; seulement en plein écran).
+- **Manette uniquement** : l'overlay de la manette capte tout l'écran, le jeu ne reçoit plus aucun appui tactile en dehors des boutons de la manette à l'écran (le clavier et la souris physiques ne sont pas concernés). Utile quand la manette suffit et que la paume ou la poche déclenche des touches.
 
 Les options Wayland, tactile, résolution maximale et FSR demandent les fichiers Wine modifiés, à copier à la main dans GE-Proton aarch64 : [`winewayland.so`](winewayland/README.md) (rotation, tactile, plafond de résolution) et [`win32u.so`](win32u/README.md) (proportions, FSR). Ils sont compilés par les workflows GitHub Actions `build-winewayland.yml` et `build-win32u.yml` (déclenchés sur les branches `feature/**` ou à la demande) ; les artefacts se téléchargent dans la page du run.
 

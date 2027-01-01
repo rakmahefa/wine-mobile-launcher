@@ -32,6 +32,7 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QStringList>
+#include <QSize>
 #include <QSysInfo>
 #include <QTcpSocket>
 #include <QTemporaryDir>
