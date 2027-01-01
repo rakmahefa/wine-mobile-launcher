@@ -956,7 +956,7 @@ void DxvkManager::installAdreno6xx(const QString &protonDir)
     connect(m_reply, &QNetworkReply::downloadProgress, this,
             [this](qint64 received, qint64 total) {
         if (total > 0)
-            m_progress = static_cast<int>(qBound<qint64>(0, received * 100 / total, 100));
+            m_progress = static_cast<int>(qBound<qint64>(qint64(0), received * 100 / total, qint64(100)));
         Q_EMIT changed();
     });
     connect(m_reply, &QNetworkReply::finished, this, &DxvkManager::finishDownload);
