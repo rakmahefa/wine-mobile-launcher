@@ -106,6 +106,11 @@ Kirigami.ScrollablePage {
     // Chargement des champs : pas de sauvegarde automatique tant que c'est en cours
     property bool loaded: false
 
+    function dxvkRunnerPath() {
+        const customRunner = protonField.text.trim()
+        return customRunner !== "" ? customRunner : GameManager.defaultProtonDir.trim()
+    }
+
     Component.onCompleted: {
         if (gameIndex >= 0) {
             const g = GameManager.model.get(gameIndex)
@@ -135,6 +140,7 @@ Kirigami.ScrollablePage {
             root.networkType = g.networkType || ""
         }
         loaded = true
+        GameManager.dxvk.inspectRunner(root.dxvkRunnerPath())
         root.refreshServers()
         root.refreshMountState()
     }
@@ -593,7 +599,10 @@ Kirigami.ScrollablePage {
 
                 QQC2.TextField {
                     id: protonField
-                    onTextEdited: root.scheduleSave()
+                    onTextEdited: {
+                        root.scheduleSave()
+                        GameManager.dxvk.inspectRunner(root.dxvkRunnerPath())
+                    }
 
                     Layout.fillWidth: true
                     placeholderText: GameManager.defaultProtonDir !== ""
@@ -603,6 +612,89 @@ Kirigami.ScrollablePage {
                     icon.name: "document-open-folder-symbolic"
                     onClicked: protonDialog.open()
                 }
+            }
+
+            RowLayout {
+                Kirigami.FormData.label: "Moteur Direct3D :"
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.ComboBox {
+                    id: dxvkSelection
+                    Layout.fillWidth: true
+                    enabled: !GameManager.dxvk.busy
+                    model: ["DXVK fourni par GE-Proton", "DXVK Adreno 6xx ARM64X"]
+                    currentIndex: GameManager.dxvk.installed ? 1 : 0
+                }
+                QQC2.ToolButton {
+                    icon.name: "view-refresh-symbolic"
+                    enabled: !GameManager.dxvk.busy
+                    onClicked: GameManager.dxvk.inspectRunner(root.dxvkRunnerPath())
+                    QQC2.ToolTip.text: "Vérifier le runner GE-Proton sélectionné"
+                    QQC2.ToolTip.visible: hovered
+                }
+            }
+
+            RowLayout {
+                Kirigami.FormData.label: "Gestion DXVK :"
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: GameManager.dxvk.status
+                }
+                QQC2.BusyIndicator {
+                    visible: GameManager.dxvk.busy
+                    running: visible
+                    implicitWidth: Kirigami.Units.iconSizes.medium
+                    implicitHeight: implicitWidth
+                }
+            }
+
+            QQC2.ProgressBar {
+                Layout.fillWidth: true
+                visible: GameManager.dxvk.busy
+                indeterminate: GameManager.dxvk.progress < 0
+                value: Math.max(0, GameManager.dxvk.progress) / 100
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.Button {
+                    Layout.fillWidth: true
+                    text: dxvkSelection.currentIndex === 0
+                          ? "Restaurer les DLL d'origine"
+                          : (GameManager.dxvk.installed ? "DXVK Adreno 6xx installé"
+                                                        : "Télécharger et installer")
+                    enabled: GameManager.dxvk.canManage
+                             && (dxvkSelection.currentIndex === 0
+                                 ? GameManager.dxvk.canRestore
+                                 : !GameManager.dxvk.installed)
+                    onClicked: {
+                        if (dxvkSelection.currentIndex === 0)
+                            GameManager.dxvk.restoreOriginal(root.dxvkRunnerPath())
+                        else
+                            GameManager.dxvk.installAdreno6xx(root.dxvkRunnerPath())
+                    }
+                }
+                QQC2.ToolButton {
+                    visible: GameManager.dxvk.busy
+                    icon.name: "process-stop"
+                    onClicked: GameManager.dxvk.cancelDownload()
+                    QQC2.ToolTip.text: "Annuler le téléchargement"
+                    QQC2.ToolTip.visible: hovered
+                }
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                opacity: 0.8
+                text: "DXVK Adreno 6xx ARM64X est une build dédiée aux GPU Adreno 6xx. Elle remplace uniquement les DLL DXVK du runner GE-Proton sélectionné (ARM64 et i386). Les DLL originales sont sauvegardées pour restauration. Fermez tous les jeux utilisant ce runner avant l'installation ou la restauration. Aucun préfixe Wine, pilote Mesa ou fichier système n'est modifié."
             }
 
             QQC2.CheckBox {
@@ -892,7 +984,11 @@ Kirigami.ScrollablePage {
     FolderDialog {
         id: protonDialog
 
-        onAccepted: { protonField.text = GameManager.urlToPath(selectedFolder); root.scheduleSave() }
+        onAccepted: {
+            protonField.text = GameManager.urlToPath(selectedFolder)
+            root.scheduleSave()
+            GameManager.dxvk.inspectRunner(root.dxvkRunnerPath())
+        }
     }
     FileDialog {
         id: iconDialog

@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Network Qml Quick QuickControls2)
 
 # REQUIRES 6.8 : pose QTP0001..QTP0005 en NEW. QTP0001 est crucial : il place
 # le module sous /qt/qml/, exactement là où main.cpp charge main.qml
@@ -24,7 +24,8 @@ find_package(LayerShellQt QUIET)
 
 qt_add_executable(wine-mobile-launcher src/main.cpp src/virtualgamepad.h src/virtualgamepad.cpp
     src/phonehardware.h src/phonehardware.cpp src/phonefeatures.h src/phonefeatures.cpp
-    src/argsplit.h src/protonpaths.h)
+    src/argsplit.h src/protonpaths.h
+    src/dxvkmanager.h src/dxvkmanager.cpp src/dxvkpackage.h)
 target_compile_definitions(wine-mobile-launcher PRIVATE WML_VERSION="${PROJECT_VERSION}")
 
 qt_add_qml_module(wine-mobile-launcher
@@ -62,6 +63,7 @@ target_link_libraries(wine-mobile-launcher PRIVATE
     Qt6::Core
     Qt6::DBus
     Qt6::Gui
+    Qt6::Network
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickControls2
@@ -83,6 +85,11 @@ if(BUILD_TESTING)
     target_include_directories(test_protonpaths PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_protonpaths PRIVATE Qt6::Core)
     add_test(NAME protonpaths COMMAND test_protonpaths)
+
+    add_executable(test_dxvkpackage tests/test_dxvkpackage.cpp)
+    target_include_directories(test_dxvkpackage PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_dxvkpackage PRIVATE Qt6::Core)
+    add_test(NAME dxvkpackage COMMAND test_dxvkpackage)
 
     add_test(NAME qml_smoke COMMAND wine-mobile-launcher --smoke-test)
     set_tests_properties(qml_smoke PROPERTIES TIMEOUT 60 ENVIRONMENT

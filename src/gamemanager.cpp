@@ -1,6 +1,7 @@
 #include "gamemanager.h"
 #include "argsplit.h"
 #include "protonpaths.h"
+#include "dxvkmanager.h"
 
 #include <QCoreApplication>
 
@@ -489,6 +490,37 @@ GameManager::GameManager(QObject *parent)
     : QObject(parent)
 {
     m_model = new GameModel(this);
+    m_dxvkManager = new DxvkManager(this);
+    m_dxvkManager->setRunnerInUseCheck([this](const QString &targetRunner) {
+        for (const WineGame &game : m_model->games()) {
+            if (!m_processes.contains(game.id))
+                continue;
+
+            QString selectedRunner;
+            if (!game.protonDir.trimmed().isEmpty()) {
+                selectedRunner = game.protonDir.trimmed();
+            } else if (game.wineBinary.trimmed().isEmpty()) {
+                // The default Proton runner is considered only when the game
+                // has no per-game Proton or Wine override.
+                selectedRunner = m_defaultProtonDir.trimmed();
+            }
+            if (selectedRunner.isEmpty())
+                continue;
+            if (selectedRunner == QLatin1String("~"))
+                selectedRunner = QDir::homePath();
+            else if (selectedRunner.startsWith(QStringLiteral("~/")))
+                selectedRunner = QDir::homePath() + selectedRunner.mid(1);
+
+            const QFileInfo info(selectedRunner);
+            const QString canonical = info.canonicalFilePath();
+            const QString resolved = canonical.isEmpty()
+                                         ? QDir::cleanPath(info.absoluteFilePath())
+                                         : canonical;
+            if (resolved == targetRunner)
+                return true;
+        }
+        return false;
+    });
     m_defaultWineBinary = m_settings.value(QStringLiteral("defaultWineBinary")).toString();
     m_defaultProtonDir = m_settings.value(QStringLiteral("defaultProtonDir")).toString();
     const QString defaultPrefix =
