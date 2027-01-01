@@ -11,7 +11,7 @@ namespace DxvkPackage {
 inline constexpr char FileName[] = "dxvk-gplasync-arm64ec-3.2.1-a6xx-1-linux.wcp";
 inline constexpr char Version[] = "3.2.1-a6xx-1";
 inline constexpr char ReleaseUrl[] =
-    "https://github.com/Droid-Deck/DroidDeck-Components/releases/download/"
+    "https://github.com/The412Banner/Nightlies/releases/download/"
     "Dxvk-gplasync-Linux/dxvk-gplasync-arm64ec-3.2.1-a6xx-1-linux.wcp";
 inline constexpr char Sha256[] =
     "6bcdc07c803cc51fee0599db00e40105a8aa13dc418d56c711d959b63080045d";
