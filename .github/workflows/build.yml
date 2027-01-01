@@ -1,11 +1,12 @@
 name: Build
 
-# Push sur main et pull requests : lint, compilation, tests, paquet pacman,
+# Push sur main et sur les branches de développement (oneplus8 : dalle 20:9 du
+# OnePlus 8) et pull requests : lint, compilation, tests, paquet pacman,
 # installation puis désinstallation. Un tag vX.Y.Z (ou vX.Y.Z-N) publie en plus
 # une GitHub Release.
 on:
   push:
-    branches: [main]
+    branches: [main, oneplus8]
     tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
