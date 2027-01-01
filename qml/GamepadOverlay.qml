@@ -36,6 +36,20 @@ Window {
     readonly property real unit: Math.max(48, Math.min(content.width, content.height) / 7)
     readonly property var controlList: [dpad, leftStick, rightStick, bA, bB, bX, bY, zl, l, zr, r,
                                          l3, r3, selectBtn, homeBtn, startBtn]
+    // Palette de l'éditeur : fonctions qu'on peut ajouter comme bouton
+    readonly property var paletteEntries: [
+        { kind: "button", code: btnSouth, label: "A" },
+        { kind: "button", code: btnEast, label: "B" },
+        { kind: "button", code: btnNorth, label: "X" },
+        { kind: "button", code: btnWest, label: "Y" },
+        { kind: "button", code: btnTL, label: "L" },
+        { kind: "button", code: btnTR, label: "R" },
+        { kind: "button", code: btnThumbL, label: "L3" },
+        { kind: "button", code: btnThumbR, label: "R3" },
+        { kind: "button", code: btnSelect, label: "−" },
+        { kind: "button", code: btnStart, label: "+" }
+    ]
+    property bool paletteOpen: false
 
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
     color: "transparent"
@@ -45,6 +59,8 @@ Window {
     Component.onCompleted: {
         pad.setupOverlay(win)
         content.layout = pad.loadLayout()
+        content.extras = content.layout.extra || []
+        content.hiddenKeys = content.layout.hidden || []
         Qt.callLater(updateMask)
     }
 
@@ -52,7 +68,7 @@ Window {
         const rects = []
         for (let i = 0; i < content.children.length; ++i) {
             const c = content.children[i]
-            if (!c.touchZone)
+            if (!c.touchZone || !c.visible)
                 continue
             // deux coins opposés dans le repère de la fenêtre (le contenu peut être pivoté)
             const p0 = c.mapToItem(null, 0, 0)
@@ -109,11 +125,62 @@ Window {
             const p = layout[key]
             return p && p.s > 0 ? p.s : 1
         }
+        // Boutons ajoutés dans l'éditeur : { id, kind, code, label } (clé « extra »)
+        property var extras: []
+        // Contrôles par défaut masqués (clé « hidden »)
+        property var hiddenKeys: []
+        function isHidden(key) { return hiddenKeys.indexOf(key) >= 0 }
         function itemFor(key) {
             for (let i = 0; i < win.controlList.length; ++i)
                 if (win.controlList[i].key === key)
                     return win.controlList[i]
             return null
+        }
+        // Ajoute un contrôle de la palette au centre de l'écran
+        function addExtra(kind, code, label) {
+            const l = Object.assign({}, layout)
+            const list = (l.extra || []).slice()
+            let n = 1
+            while (list.some(e => e.id === "e" + n))
+                ++n
+            const id = "e" + n
+            list.push({ id: id, kind: kind, code: code, label: label })
+            extras = list
+            l.extra = list
+            l["extra:" + id] = { x: 0.5, y: 0.5 }
+            layout = l
+            selected = "extra:" + id
+            commit()
+        }
+        // Supprime le contrôle sélectionné : bouton ajouté retiré, contrôle par
+        // défaut masqué (il réapparaît en édition pour pouvoir être remis).
+        function removeSelected() {
+            if (selected === "")
+                return
+            const key = selected
+            const l = Object.assign({}, layout)
+            if (key.indexOf("extra:") === 0) {
+                const id = key.substring("extra:".length)
+                const list = extras.filter(e => e.id !== id)
+                extras = list
+                l.extra = list
+            } else {
+                if (hiddenKeys.indexOf(key) < 0) {
+                    hiddenKeys = hiddenKeys.concat([key])
+                    l.hidden = hiddenKeys
+                }
+            }
+            delete l[key]
+            layout = l
+            selected = ""
+            commit()
+        }
+        function unhideAll() {
+            hiddenKeys = []
+            const l = Object.assign({}, layout)
+            delete l.hidden
+            layout = l
+            commit()
         }
         function setCenter(key, cx, cy) {
             const l = Object.assign({}, layout)
@@ -123,15 +190,15 @@ Window {
         }
         // Change la taille du contrôle sélectionné en gardant son centre
         function setScaleOf(key, v) {
-            const it = itemFor(key)
-            if (!it)
-                return
-            const l = Object.assign({}, layout)
-            const cur = Object.assign({}, l[key] || {})
+            const cur = Object.assign({}, layout[key] || {})
             if (cur.x === undefined) {
+                const it = itemFor(key)
+                if (!it)
+                    return
                 cur.x = (it.x + it.width / 2) / width
                 cur.y = (it.y + it.height / 2) / height
             }
+            const l = Object.assign({}, layout)
             cur.s = Math.max(0.5, Math.min(2, v))
             l[key] = cur
             layout = l
@@ -148,6 +215,42 @@ Window {
             Qt.callLater(win.updateMask)
         }
 
+        // Poignée d'édition commune : glisser le contrôle sous le doigt, le
+        // sélectionner (taille, suppression). Visible seulement en édition.
+        component DragHandle: MultiPointTouchArea {
+            id: handle
+            anchors.fill: parent
+            z: 10
+            visible: win.editMode
+            enabled: win.editMode
+            maximumTouchPoints: 1
+            property string controlKey
+            property real offX: 0
+            property real offY: 0
+            function start(p) {
+                const c = handle.mapToItem(content, p.x, p.y)
+                offX = c.x - (handle.parent.x + handle.parent.width / 2)
+                offY = c.y - (handle.parent.y + handle.parent.height / 2)
+            }
+            function drag(p) {
+                const c = handle.mapToItem(content, p.x, p.y)
+                content.setCenter(handle.controlKey,
+                                  (c.x - offX) / content.width,
+                                  (c.y - offY) / content.height)
+            }
+            onPressed: (points) => { content.selected = handle.controlKey; start(points[0]) }
+            onUpdated: (points) => drag(points[0])
+            onReleased: content.commit()
+            onCanceled: content.commit()
+            Rectangle {
+                anchors.fill: parent
+                color: "#223daee9"
+                border.color: content.selected === handle.controlKey ? "#ffffffff" : "#ffffb300"
+                border.width: content.selected === handle.controlKey ? 5 : 3
+                radius: 8
+            }
+        }
+
         // ----- bouton rond / pastille générique -----
         component PadButton: Rectangle {
             id: btn
@@ -157,6 +260,8 @@ Window {
             readonly property real k: content.scaleOf(key)
             property bool touchZone: true
             property bool pressed: false
+            visible: win.editMode || !content.isHidden(key)
+            opacity: content.isHidden(key) ? 0.4 : 1
             width: win.unit * 0.9 * k
             height: width
             radius: width / 2
@@ -179,6 +284,7 @@ Window {
                 onReleased: { btn.pressed = false; pad.button(btn.code, false) }
                 onCanceled: { btn.pressed = false; pad.button(btn.code, false) }
             }
+            DragHandle { controlKey: btn.key }
         }
 
         // Gâchette (ZL/ZR analogiques) ou épaule (L/R numériques)
@@ -190,6 +296,8 @@ Window {
             property int axisCode: -1
             property bool touchZone: true
             property bool pressed: false
+            visible: win.editMode || !content.isHidden(key)
+            opacity: content.isHidden(key) ? 0.4 : 1
             readonly property real k: content.scaleOf(key)
             width: win.unit * 1.5 * k
             height: win.unit * 0.7 * k
@@ -219,6 +327,7 @@ Window {
                 onReleased: set(false)
                 onCanceled: set(false)
             }
+            DragHandle { controlKey: sh.key }
         }
 
         // Petits boutons Sélection / Accueil / Start
@@ -230,6 +339,8 @@ Window {
             property bool touchZone: true
             property bool pressed: false
             property bool isHome: false
+            visible: win.editMode || !content.isHidden(key)
+            opacity: content.isHidden(key) ? 0.4 : 1
             readonly property real k: content.scaleOf(key)
             width: win.unit * 0.95 * k
             height: win.unit * 0.5 * k
@@ -252,6 +363,7 @@ Window {
                 onReleased: { sm.pressed = false; if (sm.isHome) pad.goHome(); else pad.button(sm.code, false) }
                 onCanceled: { sm.pressed = false; if (!sm.isHome) pad.button(sm.code, false) }
             }
+            DragHandle { controlKey: sm.key }
         }
 
         // Stick analogique
@@ -262,6 +374,8 @@ Window {
             property string key
             property int thumbCode
             property bool touchZone: true
+            visible: win.editMode || !content.isHidden(key)
+            opacity: content.isHidden(key) ? 0.4 : 1
             readonly property real k: content.scaleOf(key)
             width: win.unit * 2.4 * k
             height: width
@@ -306,6 +420,7 @@ Window {
                 onReleased: reset()
                 onCanceled: reset()
             }
+            DragHandle { controlKey: stick.key }
         }
 
         // Croix directionnelle (hat)
@@ -313,6 +428,8 @@ Window {
             id: dpad
             property bool touchZone: true
             readonly property string key: "dpad"
+            visible: win.editMode || !content.isHidden(key)
+            opacity: content.isHidden(key) ? 0.4 : 1
             x: content.posX(key, width, win.unit * 0.4)
             y: content.posY(key, height, content.height - height - win.unit * 0.4)
             readonly property real k: content.scaleOf(key)
@@ -372,6 +489,7 @@ Window {
                 onReleased: reset()
                 onCanceled: reset()
             }
+            DragHandle { controlKey: dpad.key }
         }
 
         // Épaules / gâchettes (côté gauche : ZL, L ; côté droit : R, ZR)
@@ -415,40 +533,17 @@ Window {
         SmallButton { id: homeBtn; key: "home"; label: "⌂"; code: win.btnMode; isHome: true; x: content.posX(key, width, content.width / 2 - width / 2); y: content.posY(key, height, content.height - height - win.unit * 0.3) }
         SmallButton { id: startBtn; key: "start"; label: "+"; code: win.btnStart; x: content.posX(key, width, content.width / 2 + width * 0.6); y: content.posY(key, height, content.height - height - win.unit * 0.3) }
 
-        // ----- Mode édition : glisser les contrôles, taille, réinitialiser -----
+        // ----- Contrôles ajoutés dans l'éditeur (clé « extra » du JSON) -----
         Repeater {
-            model: win.editMode ? win.controlList : []
-            delegate: MultiPointTouchArea {
-                id: dragArea
+            model: content.extras
+            delegate: PadButton {
                 required property var modelData
-                property real offX: 0
-                property real offY: 0
-                z: 10
-                x: modelData.x
-                y: modelData.y
-                width: modelData.width
-                height: modelData.height
-                maximumTouchPoints: 1
-                function start(p) {
-                    const c = mapToItem(content, p.x, p.y)
-                    offX = c.x - (modelData.x + modelData.width / 2)
-                    offY = c.y - (modelData.y + modelData.height / 2)
-                }
-                function drag(p) {
-                    const c = mapToItem(content, p.x, p.y)
-                    content.setCenter(modelData.key, (c.x - offX) / content.width, (c.y - offY) / content.height)
-                }
-                onPressed: (points) => { content.selected = modelData.key; start(points[0]) }
-                onUpdated: (points) => drag(points[0])
-                onReleased: content.commit()
-                onCanceled: content.commit()
-                Rectangle {
-                    anchors.fill: parent
-                    color: "#223daee9"
-                    border.color: content.selected === modelData.key ? "#ffffffff" : "#ffffb300"
-                    border.width: content.selected === modelData.key ? 5 : 3
-                    radius: 8
-                }
+                key: "extra:" + modelData.id
+                code: modelData.code
+                label: modelData.label
+                x: content.posX(key, width, content.width / 2 - width / 2)
+                y: content.posY(key, height, content.height / 2 - height / 2)
+                DragHandle { controlKey: key }
             }
         }
 
@@ -494,15 +589,40 @@ Window {
                 color: "white"
                 font.bold: true
                 font.pixelSize: win.unit * 0.28
-                text: "Glisse un contrôle pour le placer ; touche-le puis − / + pour sa taille ; la transparence s'applique en jeu"
+                text: "Glisse un contrôle pour le placer ; touche-le puis − / + pour sa taille, Supprimer pour l'enlever ; la transparence s'applique en jeu"
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: win.unit * 0.15
                 EditButton { label: "−"; onClicked: if (content.selected !== "") content.setScaleOf(content.selected, content.scaleOf(content.selected) / 1.1) }
                 EditButton { label: "+"; onClicked: if (content.selected !== "") content.setScaleOf(content.selected, content.scaleOf(content.selected) * 1.1) }
-                EditButton { label: "Réinitialiser"; onClicked: { content.selected = ""; content.layout = ({}); content.commit() } }
-                EditButton { label: "Terminer"; onClicked: { content.selected = ""; if (overlayStandalone) Qt.quit(); else { win.editMode = false; Qt.callLater(win.updateMask) } } }
+                EditButton { label: "Supprimer"; onClicked: content.removeSelected() }
+                EditButton { label: "Réinitialiser"; onClicked: { content.selected = ""; win.paletteOpen = false; content.layout = ({}); content.commit() } }
+                EditButton { label: "Terminer"; onClicked: { content.selected = ""; win.paletteOpen = false; if (overlayStandalone) Qt.quit(); else { win.editMode = false; Qt.callLater(win.updateMask) } } }
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: win.unit * 0.15
+                EditButton { label: "+ Bouton"; onClicked: win.paletteOpen = !win.paletteOpen }
+                EditButton { label: "Tout afficher"; onClicked: content.unhideAll() }
+            }
+            // Palette : toucher une fonction ajoute un bouton au centre de l'écran
+            Flow {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: win.paletteOpen
+                width: win.unit * 7
+                spacing: win.unit * 0.15
+                Repeater {
+                    model: win.paletteEntries
+                    delegate: EditButton {
+                        required property var modelData
+                        label: modelData.label
+                        onClicked: {
+                            content.addExtra(modelData.kind, modelData.code, modelData.label)
+                            win.paletteOpen = false
+                        }
+                    }
+                }
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
