@@ -64,10 +64,12 @@ Mobile. Chaque point est un commit séparé.
    fonctions dans l'éditeur.
 5. **Pavé tactile.** Contrôle `trackpad` (ajouté via la palette) : le
    déplacement du doigt dévie le stick droit puis recentre, alternative au
-   stick droit pour la caméra (FPS/RPG). Sa course (pixels de doigt pour une
-   déflexion complète) vaut `hauteur du pavé × 0,10 / sensibilité`, avec la clé
-   `trackpadSensitivity` (0,25–4, défaut 2) réglée par le curseur « Sensibilité
-   du pavé » de l'éditeur, sous la transparence.
+   stick droit pour la caméra (FPS/RPG). Pilotage **par position** : la
+   déflexion vaut `(distance au centre − zone morte) / (1 − zone morte) × gain`
+   (zone morte 0,12 du demi-côté, gain = clé `trackpadSensitivity`, 0,25–4,
+   défaut 1,5) ; hors du pavé, doigt toujours appuyé, la direction courante est
+   maintenue à pleine vitesse. Réglage par le curseur « Sensibilité du pavé » de
+   l'éditeur, sous la transparence.
 6. **Manette uniquement.** Option par jeu `gamepadOnly` : l'overlay capte tout
    l'écran (masque d'entrée plein écran) et le jeu ne reçoit plus aucun appui
    tactile hors manette (`--pad-only`).

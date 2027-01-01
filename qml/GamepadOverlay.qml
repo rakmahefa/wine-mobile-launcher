@@ -134,11 +134,11 @@ Window {
             return p && p.s > 0 ? p.s : 1
         }
         // Sensibilité du pavé tactile (clé « trackpadSensitivity » du JSON) :
-        // multiplicateur de la déflexion du stick droit (0,25 = lent, 4 = vif).
-        // À 1, il faut height × 0,10 pixels de doigt pour dévier le stick à fond.
+        // gain appliqué à la distance doigt/centre (0,25 = lent, 4 = vif). À 1 la
+        // déflexion est maximale au bord du pavé, à 1,5 elle l'est à 70 % du rayon.
         readonly property real padSensitivity: layout.trackpadSensitivity !== undefined
                                                ? Math.max(0.25, Math.min(4, layout.trackpadSensitivity))
-                                               : 2
+                                               : 1.5
         // Le réglage ne sert que s'il y a un pavé tactile sur l'écran.
         readonly property bool hasTrackpad: extras.some(e => e.kind === "trackpad")
         // Boutons ajoutés dans l'éditeur : { id, kind, code, label } (clé « extra »)
@@ -450,9 +450,11 @@ Window {
             DragHandle { controlKey: stick.key }
         }
 
-        // Pavé tactile (ajouté par la palette) : le déplacement du doigt dévie le
-        // stick droit puis le ramène au centre, à la manière des pavés de la Steam
-        // Deck — alternative au stick droit pour la caméra des jeux FPS / RPG.
+        // Pavé tactile (ajouté par la palette) : la position du doigt par rapport au
+        // centre du pavé dévie le stick droit, plus le doigt est près du bord plus la
+        // caméra tourne vite (comme une souris dont on suivrait le déplacement). Si le
+        // doigt sort du pavé sans être relâché, la direction courante est maintenue à
+        // vitesse constante : pratique pour les grands balayages de caméra.
         component Trackpad: Rectangle {
             id: padArea
             property string key
@@ -461,62 +463,97 @@ Window {
             property bool touchZone: true
             visible: win.editMode || !content.isHidden(key)
             readonly property real k: content.scaleOf(key)
-            property real lastX: 0
-            property real lastY: 0
+            // Zone morte (fraction du demi-côté) : rien ne bouge tant que le doigt
+            // reste dans ce rayon, pour ne pas dériver quand on pose le pouce.
+            readonly property real deadZone: 0.12
+            // Gain réglé dans l'éditeur (clé « trackpadSensitivity ») : à 1 la
+            // déflexion est maximale au bord du pavé, au-delà elle sature avant.
+            readonly property real gain: content.padSensitivity
+            property bool held: false
+            property real dotX: width / 2
+            property real dotY: height / 2
             width: win.unit * 3.2 * k
             height: win.unit * 2.1 * k
             radius: win.unit * 0.18 * k
             color: "#331b1e22"
             border.color: "#77ffffff"
             border.width: 2
+
             function center() {
                 pad.axis(axisX, 0)
                 pad.axis(axisY, 0)
             }
-            // La vitesse du doigt dévie le stick ; il se recentre dès que le doigt
-            // s'arrête ou se lève (le maintien de 90 ms évite les à-coups).
-            // Déflexion = déplacement du doigt / course ; la course diminue quand
-            // la sensibilité augmente (réglage de l'éditeur).
-            readonly property real travel: height * 0.10 / content.padSensitivity
+            // Position du doigt -> déflexion : la direction part du centre du pavé,
+            // l'amplitude croît avec la distance (zone morte, puis gain).
             function steer(p) {
-                const dx = p.x - lastX
-                const dy = p.y - lastY
-                lastX = p.x
-                lastY = p.y
-                pad.axis(axisX, Math.max(-1, Math.min(1, dx / travel)))
-                pad.axis(axisY, Math.max(-1, Math.min(1, dy / travel)))
-                recenter.restart()
+                const nx = (p.x - width / 2) / (width / 2)
+                const ny = (p.y - height / 2) / (height / 2)
+                const len = Math.hypot(nx, ny)
+                dotX = p.x
+                dotY = p.y
+                if (len > 1) {
+                    // Doigt hors du pavé mais toujours appuyé : vitesse constante dans
+                    // la direction courante, tenue jusqu'au relâchement.
+                    pad.axis(axisX, nx / len)
+                    pad.axis(axisY, ny / len)
+                    return
+                }
+                if (len <= deadZone) {
+                    center()
+                    return
+                }
+                const amount = Math.min(1, (len - deadZone) / (1 - deadZone) * gain)
+                pad.axis(axisX, nx / len * amount)
+                pad.axis(axisY, ny / len * amount)
+            }
+            function release() {
+                held = false
+                dotX = width / 2
+                dotY = height / 2
+                center()
             }
             Text {
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: padArea.height * 0.06
                 text: "PAVÉ"
                 color: "white"
                 font.bold: true
-                font.pixelSize: padArea.height * 0.16
-                opacity: 0.45
+                font.pixelSize: padArea.height * 0.13
+                opacity: padArea.held ? 0 : 0.4
             }
-            Timer {
-                id: recenter
-                interval: 90
-                onTriggered: padArea.center()
+            // Repère de la zone morte et point de contact, comme un joystick virtuel
+            Rectangle {
+                anchors.centerIn: parent
+                width: padArea.width * padArea.deadZone
+                height: padArea.height * padArea.deadZone
+                radius: width / 2
+                color: "transparent"
+                border.color: "#40ffffff"
+                border.width: 1
+            }
+            Rectangle {
+                visible: padArea.held
+                width: padArea.height * 0.18
+                height: width
+                radius: width / 2
+                color: "#cc3daee9"
+                border.color: "white"
+                border.width: 2
+                x: Math.max(0, Math.min(padArea.width - width, padArea.dotX - width / 2))
+                y: Math.max(0, Math.min(padArea.height - height, padArea.dotY - height / 2))
             }
             MultiPointTouchArea {
                 enabled: !win.editMode
                 anchors.fill: parent
                 maximumTouchPoints: 1
                 onPressed: (points) => {
-                    padArea.lastX = points[0].x
-                    padArea.lastY = points[0].y
+                    padArea.held = true
+                    padArea.steer(points[0])
                 }
                 onUpdated: (points) => padArea.steer(points[0])
-                onReleased: {
-                    recenter.stop()
-                    padArea.center()
-                }
-                onCanceled: {
-                    recenter.stop()
-                    padArea.center()
-                }
+                onReleased: padArea.release()
+                onCanceled: padArea.release()
             }
             DragHandle { controlKey: padArea.key }
         }
