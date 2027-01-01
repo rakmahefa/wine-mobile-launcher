@@ -79,7 +79,8 @@ public:
                              bool networkFiles = false,
                              const QString &networkServer = {},
                              const QString &networkShare = {},
-                             const QString &networkType = {});
+                             const QString &networkType = {},
+                             bool gamepadOnly = false);
     Q_INVOKABLE void updateGame(int row, const QString &name, const QString &exePath,
                                 const QString &args, const QString &prefixPath,
                                 const QString &wineBinary, const QString &protonDir,
@@ -91,7 +92,8 @@ public:
                              bool networkFiles = false,
                              const QString &networkServer = {},
                              const QString &networkShare = {},
-                             const QString &networkType = {});
+                             const QString &networkType = {},
+                             bool gamepadOnly = false);
     Q_INVOKABLE void removeGame(int row);
     // Re-extrait l'icône de l'exécutable d'un jeu (remplace l'icône actuelle).
     Q_INVOKABLE void refreshIcon(int row);
@@ -190,7 +192,8 @@ private:
     void ensureFullscreenWindowRules(bool enable);
     void applyFullscreenScript();
     void setGamepadGame(const QString &gameId, bool active, int rotation = 0,
-                        bool vibration = false, int motionMode = 0, double motionSensitivity = 1.0);
+                        bool vibration = false, int motionMode = 0, double motionSensitivity = 1.0,
+                        bool padOnly = false);
     void appendLog(const QString &line);
     void writeLogFile(const QString &line);
     void appendProcessOutput(const QString &gameName, const QString &text);

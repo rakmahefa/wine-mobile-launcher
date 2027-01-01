@@ -33,6 +33,9 @@ Window {
     // overlayEdit : démarre en mode édition ; overlayStandalone : éditeur seul (« Terminer » quitte),
     // sinon « Terminer » passe en mode jeu (édition au lancement du jeu).
     property bool editMode: overlayEdit
+    // Manette uniquement (option du jeu) : l'overlay capte tout l'écran et le jeu
+    // ne reçoit plus aucun appui tactile en dehors des boutons de la manette.
+    readonly property bool padOnly: overlayPadOnly
     readonly property real unit: Math.max(48, Math.min(content.width, content.height) / 7)
     readonly property var controlList: [dpad, leftStick, rightStick, bA, bB, bX, bY, zl, l, zr, r,
                                          l3, r3, selectBtn, homeBtn, startBtn]
@@ -66,6 +69,10 @@ Window {
     }
 
     function updateMask() {
+        if (win.padOnly) {
+            pad.setInputMask(win, [{ x: 0, y: 0, w: win.width, h: win.height }])
+            return
+        }
         const rects = []
         for (let i = 0; i < content.children.length; ++i) {
             const c = content.children[i]

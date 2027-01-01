@@ -642,6 +642,7 @@ void GameManager::loadLibrary()
         game.mangohud = obj.value(QLatin1String("mangohud")).toBool();
         game.fullscreen = obj.value(QLatin1String("fullscreen")).toBool();
         game.gamepad = obj.value(QLatin1String("gamepad")).toBool();
+        game.gamepadOnly = obj.value(QLatin1String("gamepadOnly")).toBool();
         game.zink = obj.value(QLatin1String("zink")).toBool();
         game.wayland = obj.value(QLatin1String("wayland")).toBool();
         game.touchMouse = obj.value(QLatin1String("touchMouse")).toBool();
@@ -672,7 +673,8 @@ void GameManager::loadLibrary()
 // Suit les jeux lancés avec la manette à l'écran : le processus overlay tourne
 // tant qu'au moins un de ces jeux est en cours.
 void GameManager::setGamepadGame(const QString &gameId, bool active, int rotation,
-                                 bool vibration, int motionMode, double motionSensitivity)
+                                 bool vibration, int motionMode, double motionSensitivity,
+                                 bool padOnly)
 {
     const bool wasActive = gamepadActive();
     if (active)
@@ -743,6 +745,8 @@ void GameManager::setGamepadGame(const QString &gameId, bool active, int rotatio
         if (motionMode > 0)
             overlayArgs << QStringLiteral("--motion") << QString::number(motionMode)
                         << QString::number(motionSensitivity, 'f', 2);
+        if (padOnly)
+            overlayArgs << QStringLiteral("--pad-only");
         if (m_gamepadEditOnLaunch) {
             overlayArgs << QStringLiteral("--edit");
             setGamepadEditOnLaunch(false);
@@ -821,6 +825,7 @@ void GameManager::saveLibrary()
         obj.insert(QLatin1String("mangohud"), game.mangohud);
         obj.insert(QLatin1String("fullscreen"), game.fullscreen);
         obj.insert(QLatin1String("gamepad"), game.gamepad);
+        obj.insert(QLatin1String("gamepadOnly"), game.gamepadOnly);
         obj.insert(QLatin1String("zink"), game.zink);
         obj.insert(QLatin1String("wayland"), game.wayland);
         obj.insert(QLatin1String("touchMouse"), game.touchMouse);
@@ -1271,7 +1276,7 @@ void GameManager::addGame(const QString &name, const QString &exePath, const QSt
                           bool vibration, int motionMode, double motionSensitivity,
                           bool fexStats, int fpsLimit, bool networkFiles,
                           const QString &networkServer, const QString &networkShare,
-                          const QString &networkType)
+                          const QString &networkType, bool gamepadOnly)
 {
     WineGame game;
     game.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -1285,6 +1290,7 @@ void GameManager::addGame(const QString &name, const QString &exePath, const QSt
     game.mangohud = mangohud;
     game.fullscreen = fullscreen;
     game.gamepad = gamepad;
+    game.gamepadOnly = gamepadOnly;
     game.zink = zink;
     game.wayland = wayland;
     game.touchMouse = touchMouse;
@@ -1315,7 +1321,7 @@ void GameManager::updateGame(int row, const QString &name, const QString &exePat
                              bool vibration, int motionMode, double motionSensitivity,
                              bool fexStats, int fpsLimit, bool networkFiles,
                              const QString &networkServer, const QString &networkShare,
-                             const QString &networkType)
+                             const QString &networkType, bool gamepadOnly)
 {
     if (row < 0 || row >= m_model->rowCount())
         return;
@@ -1331,6 +1337,7 @@ void GameManager::updateGame(int row, const QString &name, const QString &exePat
     game.mangohud = mangohud;
     game.fullscreen = fullscreen;
     game.gamepad = gamepad;
+    game.gamepadOnly = gamepadOnly;
     game.zink = zink;
     game.wayland = wayland;
     game.touchMouse = touchMouse;
@@ -1594,7 +1601,8 @@ void GameManager::launchGame(int row)
             rotation = direction == QLatin1String("left") ? 270
                      : direction == QLatin1String("inverted") ? 180 : 90;
         }
-        setGamepadGame(game.id, true, rotation, game.vibration, game.motionMode, game.motionSensitivity);
+        setGamepadGame(game.id, true, rotation, game.vibration, game.motionMode,
+                       game.motionSensitivity, game.gamepadOnly);
     }
 
     // Pas de mise en veille / extinction d'écran pendant le jeu.

@@ -127,6 +127,7 @@ Kirigami.ScrollablePage {
             mangohudCheck.checked = g.mangohud
             fullscreenCheck.checked = g.fullscreen
             gamepadCheck.checked = g.gamepad
+            gamepadOnlyCheck.checked = g.gamepadOnly
             zinkCheck.checked = g.zink
             waylandCheck.checked = g.wayland
             touchMouseCheck.checked = g.touchMouse
@@ -252,7 +253,8 @@ Kirigami.ScrollablePage {
                                    networkFilesCheck.checked,
                                    networkFilesCheck.checked ? (root.selectedServer || root.networkServer) : "",
                                    networkFilesCheck.checked ? root.networkShare : "",
-                                   networkFilesCheck.checked ? root.networkType : "")
+                                   networkFilesCheck.checked ? root.networkType : "",
+                                   gamepadOnlyCheck.checked)
         } else {
             GameManager.addGame(nameField.text, exeField.text, argsField.text,
                                 prefixField.text, wineField.text, protonField.text,
@@ -267,7 +269,8 @@ Kirigami.ScrollablePage {
                                    networkFilesCheck.checked,
                                    networkFilesCheck.checked ? (root.selectedServer || root.networkServer) : "",
                                    networkFilesCheck.checked ? root.networkShare : "",
-                                   networkFilesCheck.checked ? root.networkType : "")
+                                   networkFilesCheck.checked ? root.networkType : "",
+                                   gamepadOnlyCheck.checked)
         }
         if (closePage)
             applicationWindow().pageStack.layers.clear()
@@ -900,6 +903,20 @@ Kirigami.ScrollablePage {
                 text: "Éditer la disposition au prochain lancement (dans le jeu)"
                 checked: GameManager.gamepadEditOnLaunch
                 onToggled: GameManager.gamepadEditOnLaunch = checked
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                QQC2.CheckBox {
+                    id: gamepadOnlyCheck
+                    enabled: fullscreenCheck.checked && gamepadCheck.checked
+                    Layout.fillWidth: true
+                    text: "Manette uniquement (ignorer le tactile hors manette)"
+                    onToggled: root.scheduleSave()
+                }
+                InfoButton {
+                    description: "L'overlay de la manette capte tout l'écran : le jeu ne reçoit plus aucun appui tactile en dehors des boutons de la manette à l'écran. Utile quand la manette suffit et que des appuis involontaires (paume, poche) gênent. Le clavier et la souris physiques ne sont pas concernés. Nécessite la manette à l'écran."
+                }
             }
 
             RowLayout {

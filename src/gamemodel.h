@@ -23,6 +23,7 @@ struct WineGame {
     bool fullscreen = false;
     bool zink = false; // OpenGL (wined3d) via Zink : GL traduit en Vulkan
     bool gamepad = false; // manette à l'écran (manette virtuelle uinput)
+    bool gamepadOnly = false; // le jeu ignore le tactile hors manette (l'overlay capte tout l'écran)
     bool wayland = false; // pilote Wayland de Wine (rotation sans sway)
     bool touchMouse = false; // tactile émulé en souris (pilote Wayland)
     int maxHeight = 0;       // plafond de la résolution vue par le jeu (côté court, 0 = aucun ; pilote Wayland)
@@ -58,6 +59,7 @@ public:
         MangohudRole,
         FullscreenRole,
         GamepadRole,
+        GamepadOnlyRole,
         ZinkRole,
         WaylandRole,
         TouchMouseRole,
